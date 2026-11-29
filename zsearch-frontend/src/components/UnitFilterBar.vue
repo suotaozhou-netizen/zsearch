@@ -2,19 +2,12 @@
   <div class="filter-bar">
     <div class="filter-main">
       <span class="filter-label">监测时间</span>
-      <el-radio-group
+      <SegmentedControl
+        :options="TIME_RANGE_OPTIONS"
         :model-value="filters.timeRange"
         size="small"
         @update:model-value="handleTimeChange"
-      >
-        <el-radio-button
-          v-for="item in TIME_RANGE_OPTIONS"
-          :key="item.value"
-          :value="item.value"
-        >
-          {{ item.label }}
-        </el-radio-button>
-      </el-radio-group>
+      />
       <el-date-picker
         v-if="isCustom"
         :model-value="filters.customRange"
@@ -63,11 +56,18 @@
 
     <div v-if="showSources" class="media-row">
       <span class="filter-label">媒体类型</span>
-      <el-checkbox-group
-        v-model="filters.sources"
-        class="media-group"
-        @change="emit('change')"
+      <button
+        type="button"
+        class="site-all"
+        :class="{ active: allSitesSelected }"
+        @click="selectAllSites"
       >
+        <span class="media-option">
+          全部
+          <span v-if="siteCountReady" class="media-count">{{ siteCounts.total ?? 0 }}</span>
+        </span>
+      </button>
+      <el-checkbox-group v-model="filters.sources" class="media-group">
         <el-checkbox-button
           v-for="site in SITE_OPTIONS"
           :key="site.code"
@@ -165,6 +165,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { ArrowDown, Filter, RefreshLeft, Search, Sort } from '@element-plus/icons-vue'
+import SegmentedControl from './SegmentedControl.vue'
 import {
   EMOTION_OPTIONS,
   RISK_OPTIONS,
@@ -184,6 +185,11 @@ const props = defineProps({
 const emit = defineEmits(['search', 'reset', 'change'])
 const expanded = ref(false)
 const isCustom = computed(() => props.filters.timeRange === 'CUSTOM')
+const allSitesSelected = computed(() => !props.filters.sources?.length)
+
+function selectAllSites() {
+  props.filters.sources = []
+}
 
 function handleTimeChange(value) {
   props.filters.timeRange = value
@@ -257,6 +263,37 @@ function handleCustomRange(value) {
 
 .media-group {
   flex-wrap: wrap;
+}
+
+.site-all {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 11px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+  background: #fff;
+  border: 1px solid var(--el-border-color);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.site-all:hover {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+.site-all.active {
+  color: #fff;
+  background: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+}
+
+.site-all.active .media-count {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .media-option {

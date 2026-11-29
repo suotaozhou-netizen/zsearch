@@ -259,7 +259,7 @@ Content-Type: application/json
           "multi_match": {
             "query": "深圳",
             "fields": ["title^2.0", "text^1.5", "ocr^1.0", "asr^1.0", "title.ngram^0.5", "text.ngram^0.3"],
-            "minimum_should_match": "100%"
+            "type": "phrase"
           }
         }
       ],

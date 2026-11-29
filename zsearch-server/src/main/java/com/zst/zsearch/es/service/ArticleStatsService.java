@@ -26,6 +26,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -464,12 +465,25 @@ public class ArticleStatsService {
         return value;
     }
 
+    // 读请求幂等：连接被链路重置时（常见于复用空闲连接）换新连接重试一次；超时不重试避免翻倍等待
+    private SearchResponse<Void> searchWithRetry(SearchRequest search) throws IOException {
+        try {
+            return client.search(search, Void.class);
+        } catch (SocketTimeoutException e) {
+            throw e;
+        } catch (IOException e) {
+            log.warn("ES 统计连接异常，重试一次: index={}, message={}",
+                    properties.getIndexName(), e.getMessage());
+            return client.search(search, Void.class);
+        }
+    }
+
     private SearchResponse<Void> execute(SearchRequest search, String queryName) {
         log.debug("ES 统计 DSL [{}]: {}", queryName, search);
 
         long startedAt = System.currentTimeMillis();
         try {
-            SearchResponse<Void> response = client.search(search, Void.class);
+            SearchResponse<Void> response = searchWithRetry(search);
             long total = response.hits().total() == null ? 0 : response.hits().total().value();
             log.info("ES 统计完成[{}]: index={}, total={}, took={}ms, cost={}ms",
                     queryName, properties.getIndexName(), total, response.took(),

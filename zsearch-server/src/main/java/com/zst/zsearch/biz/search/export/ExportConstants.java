@@ -1,20 +1,10 @@
 package com.zst.zsearch.biz.search.export;
 
 import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 public final class ExportConstants {
-
-    /**
-     * 离线导出文件目录，暂固定本地路径，后续切换文件系统时替换此处实现
-     */
-    public static final Path EXPORT_DIR = Path.of("C:/Users/zst12/Desktop/zSearch/files");
 
     public static final String FILE_SUFFIX = ".xlsx";
 
@@ -36,20 +26,12 @@ public final class ExportConstants {
      */
     public static final int SCAN_BATCH_SIZE = 2_000;
 
+    /**
+     * 离线导出本地临时文件前缀，生成后上传 MinIO，本地文件即删
+     */
+    public static final String TEMP_FILE_PREFIX = "zsearch-export-";
+
     private ExportConstants() {
-    }
-
-    public static Path taskFile(long taskId) {
-        return EXPORT_DIR.resolve(taskId + FILE_SUFFIX);
-    }
-
-    public static void ensureExportDir() {
-        try {
-            Files.createDirectories(EXPORT_DIR);
-        } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "创建导出目录失败: " + EXPORT_DIR, e);
-        }
     }
 
     public static String contentDisposition(String fileName) {

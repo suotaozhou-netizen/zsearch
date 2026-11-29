@@ -8,7 +8,8 @@
 -- 2. monitor_type 与 MonitorType 枚举一致：0 通用查询，1 关键词监测，2 定向监测。
 -- 3. query_params 保存创建任务时的查询条件 + 导出字段 + 排序快照（JSON），
 --    任务执行时按快照重新构建 ES 查询，保证结果可复现。
--- 4. 导出文件按任务 id 命名，固定存放在 C:/Users/zst12/Desktop/zSearch/files 下，不落库路径。
+-- 4. 导出文件上传至 MinIO，对象名固定为 {object-prefix}/{taskId}.xlsx，不落库路径；
+--    MinIO 连接配置见 application.yml 的 zsearch.minio，密钥请放入 application-local.yml。
 -- 5. 本文件需手动在目标库执行；执行前请确认已选中正确 schema。
 -- =============================================================================
 

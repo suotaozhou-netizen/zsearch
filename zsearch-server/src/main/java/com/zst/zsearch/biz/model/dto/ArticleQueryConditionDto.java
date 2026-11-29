@@ -33,6 +33,8 @@ public class ArticleQueryConditionDto {
 
     private List<String> sources;
 
+    private List<String> siteIds;
+
     private List<String> emotions;
 
     private List<String> riskLevels;

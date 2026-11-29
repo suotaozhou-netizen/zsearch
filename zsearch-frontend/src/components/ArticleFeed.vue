@@ -10,121 +10,148 @@
     </div>
 
     <template v-else>
+      <div v-if="selectable && articles.length" class="feed-toolbar">
+        <el-checkbox
+          :model-value="allSelected"
+          :indeterminate="partiallySelected"
+          @change="toggleAll"
+        >
+          全选本页
+        </el-checkbox>
+        <span class="sel-count">已选 {{ selectedRows.length }} 条</span>
+        <span class="sel-spacer"></span>
+        <el-button
+          type="primary"
+          size="small"
+          :disabled="!selectedRows.length"
+          @click="openExport"
+        >
+          导出选中
+        </el-button>
+      </div>
+
       <article
         v-for="(row, index) in articles"
         :key="row.id || `${row.url}-${index}`"
         class="article-card"
       >
-        <div class="article-head">
-          <div class="account-wrap">
-            <div v-if="showIndex" class="article-index">{{ rowNumber(index) }}</div>
-            <div class="avatar" :style="{ background: siteInfo(row).bg, color: siteInfo(row).color }">
-              <span class="avatar-letter">{{ siteInfo(row).short }}</span>
-              <span
-                v-if="siteInfo(row).logo"
-                class="avatar-logo"
-                :style="siteLogoStyle(siteInfo(row))"
-              ></span>
-              <img
-                v-if="row.avatar"
-                :src="row.avatar"
-                referrerpolicy="no-referrer"
-                alt=""
-                @error="hideAvatar"
-              />
+        <el-checkbox
+          v-if="selectable"
+          class="row-check"
+          :model-value="isSelected(row)"
+          @change="() => toggleRow(row)"
+        />
+        <div class="article-main">
+          <div class="article-head">
+            <span class="article-index">{{ rowNumber(index) }}.</span>
+            <el-icon
+              v-if="row.riskLevel"
+              class="risk-icon"
+              :style="{ color: riskMeta(row.riskLevel).color }"
+              :title="row.riskLevel"
+            >
+              <WarningFilled />
+            </el-icon>
+            <div class="head-author">
+              <span class="head-avatar">
+                <img
+                  v-if="row.avatar && !avatarFailures.has(avatarKey(row))"
+                  :src="row.avatar"
+                  referrerpolicy="no-referrer"
+                  alt=""
+                  @error="handleAvatarError(row)"
+                />
+                <template v-else>{{ (row.name || '未').slice(0, 1) }}</template>
+              </span>
+              <span class="head-name" :title="row.name || '未知账号'">{{ row.name || '未知账号' }}：</span>
             </div>
-            <div class="account-copy">
-              <div class="account-line">
-                <el-link
-                  v-if="row.homeUrl || row.url"
-                  :href="row.homeUrl || row.url"
-                  target="_blank"
-                  :underline="false"
-                  class="account-name"
-                >
-                  {{ row.name || '未知账号' }}
-                </el-link>
-                <span v-else class="account-name">{{ row.name || '未知账号' }}</span>
-                <span
-                  class="platform-chip"
-                  :style="{ color: siteInfo(row).color, background: siteInfo(row).bg }"
-                >
-                  <img
-                    v-if="siteInfo(row).logo"
-                    class="chip-logo"
-                    :src="siteInfo(row).logo"
-                    alt=""
-                  />
-                  {{ siteInfo(row).label }}
-                </span>
-                <span v-if="row.settingName" class="setting-chip">{{ row.settingName }}</span>
-              </div>
-              <div class="account-sub">
-                <span>{{ formatDateTime(row.createdAt) }}</span>
-                <span v-if="row.crawlerTime" class="crawler-time">采集 {{ formatDateTime(row.crawlerTime) }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="head-tags">
+            <el-link
+              v-if="row.url"
+              :href="row.url"
+              target="_blank"
+              :underline="false"
+              class="article-title"
+            >
+              <template v-for="(segment, segIndex) in titleSegments(row)" :key="segIndex">
+                <mark v-if="segment.mark" class="kw-mark">{{ segment.text }}</mark>
+                <template v-else>{{ segment.text }}</template>
+              </template>
+            </el-link>
+            <h3 v-else class="article-title">
+              <template v-for="(segment, segIndex) in titleSegments(row)" :key="segIndex">
+                <mark v-if="segment.mark" class="kw-mark">{{ segment.text }}</mark>
+                <template v-else>{{ segment.text }}</template>
+              </template>
+            </h3>
             <el-tag
               v-if="row.emotion"
               :type="emotionMeta(row.emotion).type"
               effect="light"
               round
               size="small"
+              class="emotion-tag"
             >
               {{ row.emotion }}
             </el-tag>
-            <el-tag
-              v-if="row.riskLevel"
-              :type="riskMeta(row.riskLevel).type"
-              effect="plain"
-              round
-              size="small"
-              class="risk-tag"
-            >
-              {{ row.riskLevel }}
-            </el-tag>
           </div>
-        </div>
 
-        <div class="article-body">
-          <el-link
-            v-if="row.url"
-            :href="row.url"
-            target="_blank"
-            :underline="false"
-            class="article-title"
-          >
-            {{ row.title || '无标题' }}
-          </el-link>
-          <h3 v-else class="article-title">{{ row.title || '无标题' }}</h3>
-
-          <p v-if="articleText(row)" class="article-text">
-            <template v-for="(segment, segIndex) in segmentsFor(row)" :key="segIndex">
-              <mark v-if="segment.mark" class="kw-mark">{{ segment.text }}</mark>
-              <template v-else>{{ segment.text }}</template>
-            </template>
-          </p>
-
-          <div v-if="articleImages(row).length" class="article-images">
+          <div class="article-content">
             <div
-              v-for="image in articleImages(row)"
-              :key="image"
-              class="article-image"
-              @click="openArticle(row)"
+              v-if="firstVideo(row)"
+              class="article-thumb article-video"
+              title="播放视频"
+              @click="openVideoPreview(row)"
             >
-              <img :src="image" referrerpolicy="no-referrer" alt="" @error="handleImageError" />
-              <el-icon class="image-placeholder"><Picture /></el-icon>
+              <video
+                v-if="!videoFailures.has(videoKey(row))"
+                :src="mediaProxyUrl(firstVideo(row))"
+                :poster="firstImage(row)"
+                muted
+                playsinline
+                preload="metadata"
+                referrerpolicy="no-referrer"
+                @error="handleVideoError(row)"
+              ></video>
+              <img
+                v-else-if="firstImage(row)"
+                :src="firstImage(row)"
+                referrerpolicy="no-referrer"
+                alt=""
+                @error="handleImageError"
+              />
+              <el-icon v-else class="thumb-placeholder"><Picture /></el-icon>
+              <span class="video-badge">
+                <el-icon><VideoPlay /></el-icon>
+              </span>
             </div>
+            <div
+              v-else-if="firstImage(row)"
+              class="article-thumb"
+              title="查看大图"
+              @click="openImagePreview(row)"
+            >
+              <img :src="firstImage(row)" referrerpolicy="no-referrer" alt="" @error="handleImageError" />
+              <el-icon class="thumb-placeholder"><Picture /></el-icon>
+            </div>
+            <p v-if="articleText(row)" class="article-text">
+              <template v-for="(segment, segIndex) in segmentsFor(row)" :key="segIndex">
+                <mark v-if="segment.mark" class="kw-mark">{{ segment.text }}</mark>
+                <template v-else>{{ segment.text }}</template>
+              </template>
+            </p>
+          </div>
+
+          <div v-if="keywordStats(row).length" class="kw-row">
+            <span v-for="item in keywordStats(row)" :key="item.term" class="kw-chip">
+              {{ item.term }}<b>({{ item.count }})</b>
+            </span>
           </div>
 
           <div class="article-footer">
             <div class="metrics">
-              <span class="metric"><el-icon><Star /></el-icon>点赞 {{ formatCompactCount(row.likeCount) }}</span>
-              <span class="metric"><el-icon><ChatDotRound /></el-icon>评论 {{ formatCompactCount(row.commentCount) }}</span>
               <span class="metric"><el-icon><Share /></el-icon>转发 {{ formatCompactCount(row.repostCount) }}</span>
+              <span class="metric"><el-icon><ChatDotRound /></el-icon>评论 {{ formatCompactCount(row.commentCount) }}</span>
+              <span class="metric"><el-icon><Star /></el-icon>点赞 {{ formatCompactCount(row.likeCount) }}</span>
               <span class="metric"><el-icon><Collection /></el-icon>收藏 {{ formatCompactCount(row.collectCount) }}</span>
               <span class="metric accent"><el-icon><TrendCharts /></el-icon>互动 {{ formatCompactCount(row.interactionCount) }}</span>
             </div>
@@ -143,6 +170,22 @@
             </div>
           </div>
         </div>
+
+        <aside class="article-side">
+          <div class="side-platform" :style="{ color: siteInfo(row).color }">
+            <img
+              v-if="siteInfo(row).logo"
+              class="side-logo"
+              :src="siteInfo(row).logo"
+              alt=""
+            />
+            <span>{{ siteInfo(row).label }}</span>
+          </div>
+          <div class="side-time" :title="timeFor(row).label">{{ timeFor(row).value }}</div>
+          <div v-if="row.settingName" class="side-setting one-line" :title="row.settingName">
+            {{ row.settingName }}
+          </div>
+        </aside>
       </article>
 
       <el-empty v-if="!articles.length" :description="emptyText">
@@ -164,11 +207,71 @@
         @size-change="(value) => emit('update:pageSize', value)"
       />
     </div>
+
+    <Teleport to="body">
+      <div v-if="exportVisible" class="export-mask" @click.self="closeExport">
+        <div class="export-modal" role="dialog" aria-modal="true" aria-label="导出选中信息">
+          <div class="export-modal-head">
+            <span class="export-modal-title">导出选中信息</span>
+            <button type="button" class="export-modal-close" aria-label="关闭" @click="closeExport">✕</button>
+          </div>
+          <div class="export-modal-body">
+            <div class="export-tip">将导出已选 {{ selectedRows.length }} 条信息（Excel 格式），可勾选导出字段：</div>
+            <el-checkbox-group v-model="exportFields" class="field-grid">
+              <el-checkbox
+                v-for="field in EXPORT_FIELDS"
+                :key="field.key"
+                :value="field.key"
+                :label="field.label"
+              >
+                {{ field.label }}
+              </el-checkbox>
+            </el-checkbox-group>
+          </div>
+          <div class="export-modal-foot">
+            <el-button @click="closeExport">取消</el-button>
+            <el-button
+              type="primary"
+              :loading="exporting"
+              :disabled="!exportFields.length"
+              @click="submitExport"
+            >
+              导出 Excel
+            </el-button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <el-image-viewer
+      v-if="viewerVisible"
+      :url-list="viewerImages"
+      :initial-index="viewerIndex"
+      teleported
+      hide-on-click-modal
+      @close="viewerVisible = false"
+    />
+
+    <Teleport to="body">
+      <div v-if="videoVisible" class="video-mask" @click.self="closeVideo">
+        <div class="video-shell">
+          <button type="button" class="video-close" aria-label="关闭" @click="closeVideo">✕</button>
+          <video
+            :src="videoUrl"
+            class="video-player"
+            controls
+            autoplay
+            playsinline
+            referrerpolicy="no-referrer"
+          ></video>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onDeactivated, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   ChatDotRound,
@@ -178,13 +281,19 @@ import {
   Position,
   Share,
   Star,
-  TrendCharts
+  TrendCharts,
+  VideoPlay,
+  WarningFilled
 } from '@element-plus/icons-vue'
+import { exportRealtime } from '../api'
+import { DEFAULT_PAGE_SIZES } from '../constants'
 import {
   clampText,
+  downloadBlob,
   emotionMeta,
   formatCompactCount,
   formatDateTime,
+  formatFullDateTime,
   highlightSegments,
   parseKeywordTerms,
   riskMeta,
@@ -195,16 +304,46 @@ const props = defineProps({
   articles: { type: Array, default: () => [] },
   total: { type: Number, default: 0 },
   page: { type: Number, default: 1 },
-  pageSize: { type: Number, default: 10 },
-  pageSizes: { type: Array, default: () => [10, 20, 50] },
+  pageSize: { type: Number, default: 50 },
+  pageSizes: { type: Array, default: () => DEFAULT_PAGE_SIZES },
   loading: { type: Boolean, default: false },
   highlightTerms: { type: Array, default: () => [] },
   emptyText: { type: String, default: '暂无信息' },
   emptyTip: { type: String, default: '' },
-  showIndex: { type: Boolean, default: false }
+  sortBy: { type: String, default: 'createdAt' },
+  selectable: { type: Boolean, default: true },
+  exportParams: { type: Object, default: null }
 })
 
 const emit = defineEmits(['update:page', 'update:pageSize'])
+
+const EXPORT_FIELDS = [
+  { key: 'title', label: '标题' },
+  { key: 'text', label: '正文' },
+  { key: 'name', label: '作者' },
+  { key: 'source', label: '信息来源' },
+  { key: 'emotion', label: '情感' },
+  { key: 'createdAt', label: '发布时间' },
+  { key: 'repostCount', label: '转发数' },
+  { key: 'commentCount', label: '评论数' },
+  { key: 'likeCount', label: '点赞数' },
+  { key: 'followerCount', label: '粉丝数' },
+  { key: 'collectCount', label: '收藏数' },
+  { key: 'url', label: '链接' },
+  { key: 'riskLevel', label: '风险等级' }
+]
+
+const avatarFailures = reactive(new Set())
+const selectedKeys = reactive(new Set())
+const exportVisible = ref(false)
+const exporting = ref(false)
+const exportFields = ref(EXPORT_FIELDS.map((field) => field.key))
+const viewerVisible = ref(false)
+const viewerImages = ref([])
+const viewerIndex = ref(0)
+const videoVisible = ref(false)
+const videoUrl = ref('')
+const videoFailures = reactive(new Set())
 
 const globalTerms = computed(() => {
   const terms = new Set(props.highlightTerms || [])
@@ -217,8 +356,100 @@ const globalTerms = computed(() => {
   return [...terms].filter(Boolean)
 })
 
+function termsFor(row) {
+  return globalTerms.value.length
+    ? globalTerms.value
+    : parseKeywordTerms(row.keywords || '')
+}
+
 function rowNumber(index) {
   return (props.page - 1) * props.pageSize + index + 1
+}
+
+function keyOf(row) {
+  return row?.id || row?.url || ''
+}
+
+const selectedRows = computed(() => props.articles.filter((row) => selectedKeys.has(keyOf(row))))
+const allSelected = computed(() => (
+  props.articles.length > 0 && selectedRows.value.length === props.articles.length
+))
+const partiallySelected = computed(() => selectedRows.value.length > 0 && !allSelected.value)
+
+function isSelected(row) {
+  return selectedKeys.has(keyOf(row))
+}
+
+function toggleRow(row) {
+  const key = keyOf(row)
+  if (!key) return
+  if (selectedKeys.has(key)) {
+    selectedKeys.delete(key)
+  } else {
+    selectedKeys.add(key)
+  }
+}
+
+function toggleAll(checked) {
+  selectedKeys.clear()
+  if (!checked) return
+  props.articles.forEach((row) => {
+    const key = keyOf(row)
+    if (key) selectedKeys.add(key)
+  })
+}
+
+function openExport() {
+  if (!selectedRows.value.length) return
+  exportVisible.value = true
+}
+
+function closeExport() {
+  if (exporting.value) return
+  exportVisible.value = false
+}
+
+onDeactivated(() => {
+  exportVisible.value = false
+  closeVideo()
+})
+
+function exportFileName() {
+  return `文章导出_${formatDateTime(new Date()).replace(/[: -]/g, '')}.xlsx`
+}
+
+async function submitExport() {
+  const ids = selectedRows.value.map((row) => row.id).filter(Boolean)
+  if (!ids.length) {
+    ElMessage.warning('选中的信息缺少文章ID，无法导出')
+    return
+  }
+  exporting.value = true
+  try {
+    const blob = await exportRealtime({
+      ...(props.exportParams || {}),
+      scope: 'selected',
+      ids,
+      fields: [...exportFields.value]
+    })
+    downloadBlob(blob, exportFileName())
+    ElMessage.success(`已导出 ${ids.length} 条信息`)
+    exportVisible.value = false
+    selectedKeys.clear()
+  } catch (error) {
+    ElMessage.error(error.message || '导出失败')
+  } finally {
+    exporting.value = false
+  }
+}
+
+watch(() => props.articles, () => selectedKeys.clear())
+
+function timeFor(row) {
+  if (props.sortBy === 'crawlerTime') {
+    return { label: '采集时间', value: formatFullDateTime(row.crawlerTime) }
+  }
+  return { label: '发布时间', value: formatFullDateTime(row.createdAt) }
 }
 
 function articleText(row) {
@@ -228,28 +459,98 @@ function articleText(row) {
 
 function articleImages(row) {
   if (!Array.isArray(row.imageList)) return []
-  return row.imageList.filter((item) => typeof item === 'string' && item).slice(0, 3)
+  return [...new Set(row.imageList.filter((item) => typeof item === 'string' && item))]
+}
+
+const AUDIO_URL_PATTERN = /\.(mp3|m4a|aac|wav)(\?|$)/i
+
+function articleVideos(row) {
+  if (!Array.isArray(row.videoList)) return []
+  return [...new Set(row.videoList.filter(
+    (item) => typeof item === 'string' && item && !AUDIO_URL_PATTERN.test(item)
+  ))]
+}
+
+function mediaProxyUrl(url) {
+  return `/api/media/video?url=${encodeURIComponent(url)}`
+}
+
+function firstImage(row) {
+  return articleImages(row)[0] || ''
+}
+
+function firstVideo(row) {
+  return articleVideos(row)[0] || ''
+}
+
+function videoKey(row) {
+  return keyOf(row) || firstVideo(row)
+}
+
+function handleVideoError(row) {
+  videoFailures.add(videoKey(row))
+}
+
+function openVideoPreview(row) {
+  const videos = articleVideos(row)
+  if (!videos.length) return
+  if (videoFailures.has(videoKey(row))) {
+    if (articleImages(row).length) openImagePreview(row)
+    return
+  }
+  videoUrl.value = mediaProxyUrl(videos[0])
+  videoVisible.value = true
+}
+
+function closeVideo() {
+  videoVisible.value = false
+  videoUrl.value = ''
+}
+
+function openImagePreview(row) {
+  const images = articleImages(row)
+  if (!images.length) return
+  viewerImages.value = images
+  viewerIndex.value = 0
+  viewerVisible.value = true
+}
+
+function titleSegments(row) {
+  return highlightSegments(row.title || '无标题', termsFor(row))
 }
 
 function segmentsFor(row) {
-  const terms = globalTerms.value.length
-    ? globalTerms.value
-    : parseKeywordTerms(row.keywords || '')
-  return highlightSegments(articleText(row), terms)
+  return highlightSegments(articleText(row), termsFor(row))
 }
 
-function hideAvatar(event) {
-  event.target.style.display = 'none'
-}
-
-// 平台 logo 用 CSS mask 着色为品牌色，保证在头像底色上清晰可辨
-function siteLogoStyle(site) {
-  if (!site?.logo) return {}
-  return {
-    backgroundColor: site.color,
-    WebkitMaskImage: `url(${site.logo})`,
-    maskImage: `url(${site.logo})`
+function occurrences(haystack, term) {
+  if (!haystack || !term) return 0
+  const source = haystack.toLowerCase()
+  const target = term.toLowerCase()
+  let count = 0
+  let cursor = source.indexOf(target)
+  while (cursor !== -1) {
+    count += 1
+    cursor = source.indexOf(target, cursor + target.length)
   }
+  return count
+}
+
+function keywordStats(row) {
+  const terms = termsFor(row)
+  if (!terms.length) return []
+  const haystack = `${row.title || ''}\n${row.text || row.summary || ''}`
+  return terms
+    .map((term) => ({ term, count: occurrences(haystack, term) }))
+    .filter((item) => item.count > 0)
+}
+
+function avatarKey(row) {
+  return row.id || row.url || row.avatar
+}
+
+function handleAvatarError(row) {
+  avatarFailures.add(avatarKey(row))
 }
 
 function handleImageError(event) {
@@ -296,8 +597,105 @@ async function copyLink(row) {
   min-height: 200px;
 }
 
+.feed-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid #f0f4fa;
+}
+
+.sel-count {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sel-spacer {
+  flex: 1;
+}
+
+.row-check {
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
+.export-tip {
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.export-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(17, 24, 39, 0.45);
+}
+
+.export-modal {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  max-width: 100%;
+  max-height: 82vh;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(20, 52, 107, 0.24);
+}
+
+.export-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px 6px;
+}
+
+.export-modal-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.export-modal-close {
+  padding: 2px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-muted);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.export-modal-close:hover {
+  color: var(--text);
+}
+
+.export-modal-body {
+  padding: 10px 24px 4px;
+  overflow-y: auto;
+}
+
+.export-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px 20px;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px 12px;
+}
+
 .article-card {
-  padding: 18px 4px 20px;
+  display: flex;
+  gap: 20px;
+  padding: 16px 4px 18px;
   border-bottom: 1px solid #f0f4fa;
   transition: background 0.18s ease;
 }
@@ -310,181 +708,114 @@ async function copyLink(row) {
   background: #fbfdff;
 }
 
-.article-head {
+.article-main {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.account-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
 }
 
-.article-index {
-  width: 20px;
-  flex-shrink: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
+.article-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
 }
 
-.avatar {
-  position: relative;
+.article-index {
+  min-width: 24px;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 24px;
+  color: #2b3a55;
+}
+
+.risk-icon {
+  margin-top: 4px;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.head-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  max-width: 240px;
+  margin-top: 0;
+  font-size: 15.5px;
+  line-height: 24px;
+  color: #5b6b82;
+}
+
+.head-avatar {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   overflow: hidden;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #93b4f0, #5f8fe0);
   border-radius: 50%;
 }
 
-.avatar img {
-  position: absolute;
-  inset: 0;
+.head-avatar img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.avatar-logo {
-  position: absolute;
-  inset: 7px;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  -webkit-mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
-  mask-size: contain;
-}
-
-.account-copy {
-  min-width: 0;
-}
-
-.account-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.account-name {
-  max-width: 220px;
+.head-name {
   overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  color: #253650;
+  font-weight: 700;
+  color: #18263c;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.platform-chip,
-.setting-chip {
-  padding: 1px 7px;
-  font-size: 11px;
-  line-height: 18px;
-  border-radius: 999px;
-}
-
-.chip-logo {
-  width: 11px;
-  height: 11px;
-  margin-right: 3px;
-  vertical-align: -1px;
-  object-fit: contain;
-}
-
-.setting-chip {
-  color: var(--brand);
-  background: var(--brand-soft);
-}
-
-.account-sub {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 5px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.crawler-time {
-  position: relative;
-  padding-left: 11px;
-}
-
-.crawler-time::before {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 3px;
-  height: 3px;
-  content: "";
-  background: #c2cbd9;
-  border-radius: 50%;
-  transform: translateY(-50%);
-}
-
-.head-tags {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  padding-top: 2px;
-}
-
-.risk-tag {
-  font-weight: 600;
-}
-
-.article-body {
-  padding-left: 46px;
-}
-
 .article-title {
-  display: inline-block;
-  margin-top: 2px;
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   font-size: 15.5px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 24px;
   color: #18263c;
   text-align: left;
+  word-break: break-word;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .article-title:hover {
   color: var(--brand);
 }
 
-.article-text {
-  display: -webkit-box;
-  margin: 7px 0 0;
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 22px;
-  color: #5b6b82;
-  word-break: break-word;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+.article-title :deep(.el-link__inner) {
+  display: inline;
 }
 
-.article-images {
+.emotion-tag {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.article-content {
   display: flex;
-  gap: 8px;
-  margin-top: 11px;
+  gap: 12px;
+  margin-top: 8px;
 }
 
-.article-image {
+.article-thumb {
   position: relative;
   width: 104px;
-  height: 76px;
+  height: 74px;
+  flex-shrink: 0;
   overflow: hidden;
   background: #f5f7fb;
   border: 1px solid #eef2f8;
@@ -492,7 +823,8 @@ async function copyLink(row) {
   cursor: pointer;
 }
 
-.article-image img {
+.article-thumb img,
+.article-video video {
   position: relative;
   z-index: 1;
   display: block;
@@ -501,7 +833,82 @@ async function copyLink(row) {
   object-fit: cover;
 }
 
-.image-placeholder {
+.article-video {
+  background: #0f1626;
+}
+
+.video-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  color: #fff;
+  background: rgba(15, 22, 38, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.video-badge .el-icon {
+  margin-left: 1px;
+  font-size: 15px;
+}
+
+.video-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 3100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: rgba(8, 12, 20, 0.78);
+}
+
+.video-shell {
+  position: relative;
+  max-width: min(1100px, 86vw);
+  max-height: 84vh;
+}
+
+.video-player {
+  display: block;
+  max-width: 100%;
+  max-height: 84vh;
+  background: #000;
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  outline: none;
+}
+
+.video-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+  color: #fff;
+  cursor: pointer;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+}
+
+.video-close:hover {
+  background: rgba(51, 65, 85, 0.95);
+}
+
+.thumb-placeholder {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -511,12 +918,47 @@ async function copyLink(row) {
   transform: translate(-50%, -50%);
 }
 
+.article-text {
+  display: -webkit-box;
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 21px;
+  color: #5b6b82;
+  word-break: break-word;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.kw-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.kw-chip {
+  padding: 1px 8px;
+  font-size: 11.5px;
+  line-height: 18px;
+  color: #3b4b62;
+  background: #f4f6fa;
+  border-radius: 5px;
+}
+
+.kw-chip b {
+  margin-left: 1px;
+  font-weight: 500;
+  color: #8a97ab;
+}
+
 .article-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .metrics {
@@ -553,6 +995,48 @@ async function copyLink(row) {
 
 .article-card:hover .article-actions {
   opacity: 1;
+}
+
+.article-side {
+  display: flex;
+  width: 150px;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.side-platform {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.side-logo {
+  width: 12px;
+  height: 12px;
+  object-fit: contain;
+}
+
+.side-time {
+  color: #9aa7b9;
+  white-space: nowrap;
+}
+
+.side-setting {
+  max-width: 100%;
+  padding: 1px 7px;
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-radius: 999px;
 }
 
 .pagination-bar {
@@ -617,6 +1101,12 @@ async function copyLink(row) {
 @media (max-width: 1440px) {
   .article-actions {
     opacity: 1;
+  }
+}
+
+@media (max-width: 1180px) {
+  .article-side {
+    width: 132px;
   }
 }
 </style>

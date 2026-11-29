@@ -113,6 +113,7 @@ public class ArticleStatsQueryService {
         target.setStartTime(source.getStartTime());
         target.setEndTime(source.getEndTime());
         target.setSources(source.getSources());
+        target.setSiteIds(source.getSiteIds());
         target.setEmotions(source.getEmotions());
         target.setRiskLevels(source.getRiskLevels());
         target.setFilters(source.getFilters());

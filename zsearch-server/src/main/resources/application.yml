@@ -9,8 +9,8 @@ spring:
     default: local
   servlet:
     multipart:
-      max-file-size: 50MB
-      max-request-size: 50MB
+      max-file-size: 100MB
+      max-request-size: 100MB
   datasource:
     type: com.alibaba.druid.pool.DruidDataSource
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -71,3 +71,13 @@ zsearch:
     index-name: zsearch_article
     connect-timeout-ms: 3000
     socket-timeout-ms: 30000
+  minio:
+    # 内网 MinIO 为自签证书，默认跳过校验；接入受信证书后请将 insecure-skip-verify 置为 false
+    endpoint: ${ZSEARCH_MINIO_ENDPOINT:https://8.163.135.98:9000}
+    # 密钥请通过环境变量或 application-local.yml 提供，勿提交到仓库
+    access-key: ${ZSEARCH_MINIO_ACCESS_KEY:}
+    secret-key: ${ZSEARCH_MINIO_SECRET_KEY:}
+    bucket: ${ZSEARCH_MINIO_BUCKET:zsearch}
+    # 离线导出对象名：{object-prefix}/{taskId}.xlsx
+    object-prefix: export
+    insecure-skip-verify: ${ZSEARCH_MINIO_INSECURE_SKIP_VERIFY:true}

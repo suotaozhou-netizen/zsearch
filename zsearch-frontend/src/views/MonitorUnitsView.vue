@@ -17,9 +17,7 @@
       @create-setting="(group) => openSettingDialog({ group })"
       @edit-setting="(item) => openSettingDialog({ setting: item })"
       @delete-setting="removeSetting"
-    >
-      <template #item-meta="{ item }">{{ unitMeta(item) }}</template>
-    </MonitorSidebar>
+    />
 
     <section class="workbench">
       <template v-if="selected">
@@ -67,6 +65,8 @@
                   :highlight-terms="highlightTerms"
                   empty-text="暂无匹配信息"
                   empty-tip="可以调整时间范围或方案内筛选条件后重试"
+                  :sort-by="sortField"
+                  :export-params="exportQuery"
                   @update:page="handlePageChange"
                   @update:page-size="handleSizeChange"
                 />
@@ -154,7 +154,7 @@
             v-model="settingDialog.form.keywords"
             type="textarea"
             :rows="3"
-            maxlength="2000"
+            maxlength="10000"
             show-word-limit
             placeholder="例如：深圳+(男生|男性) 表示同时包含深圳，并包含男生或男性"
           />
@@ -175,7 +175,7 @@
             v-model="settingDialog.form.excludeKeywords"
             type="textarea"
             :rows="2"
-            maxlength="2000"
+            maxlength="10000"
             show-word-limit
             placeholder="命中的信息将被排除，可留空"
           />
@@ -232,7 +232,7 @@ const dirty = ref(false)
 const refreshKey = ref(0)
 const siteCounts = ref({})
 const siteCountReady = ref(false)
-const pagination = reactive({ page: 1, size: 10 })
+const pagination = reactive({ page: 1, size: 50 })
 
 const filters = reactive({
   timeRange: 'LAST_7_DAYS',
@@ -282,13 +282,8 @@ const highlightTerms = computed(() => [
 const statsQuery = computed(() => (
   selected.value ? buildQueryPayload(effectiveQuery()) : null
 ))
-
-function unitMeta(item) {
-  const terms = parseKeywordTerms(item.keywords || '')
-  if (!terms.length) return '未设置关键词'
-  const text = terms.slice(0, 3).join(' · ')
-  return terms.length > 3 ? `${text} 等 ${terms.length} 个词` : text
-}
+const sortField = computed(() => (applied.sort || 'createdAt:desc').split(':')[0])
+const exportQuery = computed(() => buildQueryPayload(effectiveQuery()))
 
 function effectiveQuery() {
   return {
@@ -335,7 +330,6 @@ async function fetchSiteCounts() {
   if (!selected.value) return
   const requestId = ++siteCountRequestId
   const payload = buildQueryPayload(effectiveQuery())
-  delete payload.sources
   delete payload.sortBy
   delete payload.sortOrder
   try {
@@ -621,15 +615,13 @@ onMounted(loadTree)
 }
 
 .list-wrap {
-  padding: 14px 20px 0;
+  padding: 0;
 }
 
 .feed-card {
   padding: 2px 18px 6px;
   background: #fff;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
+  border-top: 1px solid var(--border);
 }
 
 .dirty-bar {
@@ -637,7 +629,7 @@ onMounted(loadTree)
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  margin-bottom: 10px;
+  margin: 10px 20px 0;
   font-size: 11.5px;
   color: #8a5a12;
   background: #fff8e8;

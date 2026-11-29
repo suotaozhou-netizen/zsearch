@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
@@ -63,8 +64,9 @@ public class ArticleExportController {
     }
 
     @GetMapping("/tasks")
-    public ApiResponse<List<ExportTaskVo>> tasks() {
-        return ApiResponse.success(articleExportTaskService.list());
+    public ApiResponse<List<ExportTaskVo>> tasks(@RequestParam(required = false) String taskName,
+                                                 @RequestParam(required = false) Integer monitorType) {
+        return ApiResponse.success(articleExportTaskService.list(taskName, monitorType));
     }
 
     @GetMapping("/download/{id}")

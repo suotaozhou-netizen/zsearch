@@ -34,6 +34,11 @@ public class ArticleExportRequest extends ArticleQueryConditionDto {
 
     private String sortOrder;
 
+    /**
+     * 离线任务名称，为空时使用默认时间戳名称
+     */
+    private String taskName;
+
     @NotEmpty(message = "导出字段不能为空")
     private List<String> fields;
 }

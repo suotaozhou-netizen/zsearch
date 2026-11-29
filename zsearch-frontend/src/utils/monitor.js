@@ -1,5 +1,5 @@
 import { searchArticles } from '../api'
-import { SITE_SOURCE_BY_LABEL } from '../constants'
+import { SITE_CODE_BY_LABEL } from '../constants'
 import {
   downloadText,
   formatDateTime,
@@ -30,7 +30,9 @@ export function buildQueryPayload(query = {}) {
   if (startTime) payload.startTime = startTime
   if (endTime) payload.endTime = endTime
   if (query.sources?.length) {
-    payload.sources = query.sources.map((label) => SITE_SOURCE_BY_LABEL[label] || label)
+    payload.siteIds = query.sources
+      .map((label) => SITE_CODE_BY_LABEL[label])
+      .filter(Boolean)
   }
   if (query.emotions?.length) payload.emotions = [...query.emotions]
   if (query.riskLevels?.length) payload.riskLevels = [...query.riskLevels]

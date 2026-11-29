@@ -387,7 +387,7 @@ function buildBasePayload() {
     excludeKeywords: query.excludeKeywords || null,
     startTime: query.startTime || null,
     endTime: query.endTime || null,
-    sources: query.sources || [],
+    siteIds: query.siteIds || [],
     emotions: query.emotions || [],
     riskLevels: query.riskLevels || []
   })

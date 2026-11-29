@@ -29,15 +29,12 @@
 
         <div class="filter-row">
           <span class="filter-label">时间范围</span>
-          <el-radio-group v-model="filters.timeRange" @change="handleTimeChange">
-            <el-radio-button
-              v-for="item in TIME_RANGE_OPTIONS"
-              :key="item.value"
-              :value="item.value"
-            >
-              {{ item.label }}
-            </el-radio-button>
-          </el-radio-group>
+          <SegmentedControl
+            :options="TIME_RANGE_OPTIONS"
+            :model-value="filters.timeRange"
+            @update:model-value="(value) => (filters.timeRange = value)"
+            @change="handleTimeChange"
+          />
           <el-date-picker
             v-if="isCustom"
             v-model="filters.customRange"
@@ -68,6 +65,17 @@
 
         <div class="media-row">
           <span class="filter-label">媒体类型</span>
+          <button
+            type="button"
+            class="site-all"
+            :class="{ active: allSitesSelected }"
+            @click="selectAllSites"
+          >
+            <span class="media-option">
+              全部
+              <span v-if="siteCountReady" class="media-count">{{ siteTotalCount }}</span>
+            </span>
+          </button>
           <el-checkbox-group v-model="filters.sources" class="media-group">
             <el-checkbox-button
               v-for="site in SITE_OPTIONS"
@@ -163,7 +171,8 @@
             :highlight-terms="highlightTerms"
             empty-text="暂无匹配信息"
             empty-tip="可以尝试缩短关键词、扩大时间范围或减少筛选条件"
-            show-index
+            :sort-by="sortField"
+            :export-params="exportQuery"
             @update:page="handlePageChange"
             @update:page-size="handleSizeChange"
           />
@@ -178,13 +187,14 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ArrowDown, Download, Filter, Search, Sort } from '@element-plus/icons-vue'
 import ArticleFeed from '../components/ArticleFeed.vue'
+import SegmentedControl from '../components/SegmentedControl.vue'
 import { searchArticles, siteCountStats } from '../api'
 import {
   EMOTION_OPTIONS,
   RISK_OPTIONS,
   SEARCH_SCOPE_OPTIONS,
+  SITE_CODE_BY_LABEL,
   SITE_OPTIONS,
-  SITE_SOURCE_BY_LABEL,
   SORT_OPTIONS,
   TIME_RANGE_OPTIONS
 } from '../constants'
@@ -210,7 +220,7 @@ const filters = reactive({
   sort: 'createdAt:desc'
 })
 
-const pagination = reactive({ page: 1, size: 10 })
+const pagination = reactive({ page: 1, size: 50 })
 const articles = ref([])
 const total = ref(0)
 const loading = ref(false)
@@ -221,6 +231,15 @@ const appliedKeywords = ref('')
 const appliedExclude = ref('')
 
 const isCustom = computed(() => filters.timeRange === 'CUSTOM')
+const allSitesSelected = computed(() => filters.sources.length === 0)
+const siteTotalCount = computed(() => siteCounts.value.total ?? 0)
+const sortField = computed(() => filters.sort.split(':')[0])
+const exportQuery = computed(() => {
+  const payload = buildPayload()
+  delete payload.page
+  delete payload.size
+  return payload
+})
 const highlightTerms = computed(() => [
   ...parseKeywordTerms(appliedKeywords.value),
   ...parseKeywordTerms(appliedExclude.value)
@@ -242,7 +261,9 @@ function buildPayload() {
   if (startTime) payload.startTime = startTime
   if (endTime) payload.endTime = endTime
   if (filters.sources.length) {
-    payload.sources = filters.sources.map((label) => SITE_SOURCE_BY_LABEL[label] || label)
+    payload.siteIds = filters.sources
+      .map((label) => SITE_CODE_BY_LABEL[label])
+      .filter(Boolean)
   }
   if (filters.emotions.length) payload.emotions = filters.emotions
   if (filters.riskLevels.length) payload.riskLevels = filters.riskLevels
@@ -255,7 +276,6 @@ function buildCountPayload() {
   delete payload.size
   delete payload.sortBy
   delete payload.sortOrder
-  delete payload.sources
   return payload
 }
 
@@ -318,6 +338,10 @@ function handleReset() {
 
 function handleTimeChange(value) {
   if (value !== 'CUSTOM') filters.customRange = []
+}
+
+function selectAllSites() {
+  filters.sources = []
 }
 
 function handlePageChange(value) {
@@ -465,6 +489,37 @@ onMounted(fetchList)
 
 .media-group {
   flex-wrap: wrap;
+}
+
+.site-all {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 15px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+  background: #fff;
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.site-all:hover {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+.site-all.active {
+  color: #fff;
+  background: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+}
+
+.site-all.active .media-count {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .media-option {

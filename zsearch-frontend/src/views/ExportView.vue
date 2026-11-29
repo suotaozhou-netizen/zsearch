@@ -8,160 +8,59 @@
             实时导出（前1000条）
           </el-button>
           <el-button type="primary" size="small" :loading="creating" @click="handleCreateTask">
-            创建离线任务（上限10万条）
+            创建离线任务
           </el-button>
         </div>
       </div>
 
-      <div class="row">
-        <span class="label">监测类型</span>
-        <el-radio-group v-model="monitorType" size="small">
-          <el-radio-button
-            v-for="item in MONITOR_TYPES"
-            :key="item.value"
-            :value="item.value"
-          >
-            {{ item.label }}
-          </el-radio-button>
-        </el-radio-group>
-        <el-select
-          v-if="monitorType !== 0"
-          v-model="form.settingId"
-          size="small"
-          clearable
-          filterable
-          placeholder="选择监测方案"
-          class="setting-select"
-        >
-          <el-option-group
-            v-for="group in settingGroups"
-            :key="group.name"
-            :label="group.name"
-          >
-            <el-option
-              v-for="setting in group.settings"
-              :key="setting.id"
-              :label="setting.name"
-              :value="setting.id"
-            />
-          </el-option-group>
-        </el-select>
-      </div>
-
-      <div class="row">
-        <span class="label">关键词</span>
-        <el-input
-          v-model="form.keywords"
-          size="small"
-          clearable
-          placeholder="支持 + | * () 表达式"
-          class="text-input"
-        />
-        <span class="label">排除词</span>
-        <el-input
-          v-model="form.excludeKeywords"
-          size="small"
-          clearable
-          placeholder="命中即排除"
-          class="text-input"
-        />
-      </div>
-
-      <div class="row">
-        <span class="label">时间范围</span>
-        <el-radio-group v-model="form.timeRange" size="small">
-          <el-radio-button
-            v-for="item in TIME_RANGE_OPTIONS"
-            :key="item.value"
-            :value="item.value"
-          >
-            {{ item.label }}
-          </el-radio-button>
-        </el-radio-group>
-        <el-date-picker
-          v-if="form.timeRange === 'CUSTOM'"
-          v-model="form.customRange"
-          type="datetimerange"
-          size="small"
-          value-format="YYYY-MM-DD HH:mm:ss"
-          range-separator="至"
-          start-placeholder="开始时间"
-          end-placeholder="结束时间"
-          class="custom-time"
-        />
-      </div>
-
-      <div class="row">
-        <span class="label">媒体类型</span>
-        <el-checkbox-group v-model="form.sources" class="media-group">
-          <el-checkbox-button
-            v-for="site in SITE_OPTIONS"
-            :key="site.code"
-            :value="site.label"
-          >
-            {{ site.label }}
-          </el-checkbox-button>
-        </el-checkbox-group>
-      </div>
-
-      <div class="row">
-        <span class="label">情感</span>
-        <el-select
-          v-model="form.emotions"
-          size="small"
-          multiple
-          clearable
-          collapse-tags
-          collapse-tags-tooltip
-          placeholder="全部情感"
-          class="narrow-select"
-        >
-          <el-option
-            v-for="item in EMOTION_OPTIONS"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
+      <div class="form-row">
+        <div class="form-item">
+          <span class="label">任务名称</span>
+          <el-input
+            v-model="form.taskName"
+            size="small"
+            maxlength="100"
+            show-word-limit
+            clearable
+            placeholder="如：11月品牌舆情全量导出"
+            class="task-name-input"
+            @keyup.enter="handleCreateTask"
           />
-        </el-select>
-        <span class="label">风险</span>
-        <el-select
-          v-model="form.riskLevels"
-          size="small"
-          multiple
-          clearable
-          collapse-tags
-          collapse-tags-tooltip
-          placeholder="全部等级"
-          class="narrow-select"
-        >
-          <el-option
-            v-for="item in RISK_OPTIONS"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
+        </div>
+        <div class="form-item">
+          <span class="label">任务来源</span>
+          <SegmentedControl
+            :options="MONITOR_TYPES"
+            :model-value="monitorType"
+            size="small"
+            @update:model-value="(value) => (monitorType = value)"
           />
-        </el-select>
-      </div>
-
-      <div class="row">
-        <span class="label">导出字段</span>
-        <el-select
-          v-model="selectedFields"
-          size="small"
-          multiple
-          collapse-tags
-          collapse-tags-tooltip
-          placeholder="选择导出字段"
-          class="fields-select"
-        >
-          <el-option
-            v-for="field in fieldOptions"
-            :key="field.key"
-            :label="field.header"
-            :value="field.key"
-          />
-        </el-select>
-        <el-button link size="small" class="reset-fields" @click="resetFields">恢复默认</el-button>
+        </div>
+        <div v-if="monitorType !== 0" class="form-item">
+          <span class="label">监测方案</span>
+          <el-select
+            v-model="form.settingId"
+            size="small"
+            clearable
+            filterable
+            placeholder="选择监测方案"
+            class="setting-select"
+          >
+            <el-option-group
+              v-for="group in settingGroups"
+              :key="group.name"
+              :label="group.name"
+            >
+              <el-option
+                v-for="setting in group.settings"
+                :key="setting.id"
+                :label="setting.name"
+                :value="setting.id"
+              />
+            </el-option-group>
+          </el-select>
+        </div>
+        <span class="hint">导出该来源全部数据，单任务上限 10 万条</span>
       </div>
     </section>
 
@@ -175,6 +74,36 @@
           </el-button>
         </div>
       </div>
+
+      <div class="task-search">
+        <el-input
+          v-model="filterForm.taskName"
+          size="small"
+          clearable
+          placeholder="任务名称"
+          class="search-input"
+          @keyup.enter="handleTaskSearch"
+        />
+        <el-select
+          v-model="filterForm.monitorType"
+          size="small"
+          clearable
+          placeholder="任务来源"
+          class="search-select"
+        >
+          <el-option
+            v-for="item in MONITOR_TYPES"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+        <el-button type="primary" size="small" :icon="Search" @click="handleTaskSearch">
+          查询
+        </el-button>
+        <el-button size="small" @click="resetTaskSearch">重置</el-button>
+      </div>
+
       <el-table
         v-loading="listLoading"
         :data="tasks"
@@ -182,16 +111,19 @@
         class="task-table"
         empty-text="暂无导出任务"
       >
-        <el-table-column prop="taskName" label="任务名称" min-width="180" show-overflow-tooltip />
-        <el-table-column label="模块" width="110">
+        <el-table-column prop="taskName" label="任务名称" min-width="220" show-overflow-tooltip />
+        <el-table-column label="任务来源" width="110">
           <template #default="{ row }">{{ monitorTypeText(row.monitorType) }}</template>
+        </el-table-column>
+        <el-table-column label="导出人" width="110" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.createUserName || '-' }}</template>
         </el-table-column>
         <el-table-column label="数据量" width="130">
           <template #default="{ row }">
             {{ row.exportedRows ?? 0 }} / {{ row.totalRows ?? 0 }}
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="120">
+        <el-table-column label="状态" width="110">
           <template #default="{ row }">
             <el-tooltip
               :disabled="!row.errorMsg"
@@ -229,24 +161,17 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Refresh } from '@element-plus/icons-vue'
+import { Refresh, Search } from '@element-plus/icons-vue'
+import SegmentedControl from '../components/SegmentedControl.vue'
 import {
   createExportTask,
   downloadExportTask,
   exportRealtime,
-  fetchExportFields,
   fetchExportTasks,
   fetchMonitorTree,
   fetchSourceMonitorTree
 } from '../api'
-import {
-  EMOTION_OPTIONS,
-  RISK_OPTIONS,
-  SITE_OPTIONS,
-  SITE_SOURCE_BY_LABEL,
-  TIME_RANGE_OPTIONS
-} from '../constants'
-import { downloadBlob, formatDateTime, resolveTimeRange } from '../utils/format'
+import { downloadBlob, formatDateTime } from '../utils/format'
 
 const MONITOR_TYPES = [
   { value: 0, label: '通用检索' },
@@ -255,26 +180,6 @@ const MONITOR_TYPES = [
 ]
 
 const DEFAULT_FIELDS = ['title', 'name', 'source', 'url', 'createdAt', 'emotion', 'riskLevel']
-
-const FALLBACK_FIELDS = [
-  { key: 'title', header: '标题' },
-  { key: 'text', header: '正文' },
-  { key: 'name', header: '用户名' },
-  { key: 'source', header: '信息来源' },
-  { key: 'url', header: '原文链接' },
-  { key: 'imageList', header: '原文图片' },
-  { key: 'videoList', header: '原文视频' },
-  { key: 'createdAt', header: '发布时间' },
-  { key: 'emotion', header: '情感类型' },
-  { key: 'riskLevel', header: '风险等级' },
-  { key: 'ocr', header: 'OCR' },
-  { key: 'asr', header: 'ASR' },
-  { key: 'repostCount', header: '转发数' },
-  { key: 'commentCount', header: '评论数' },
-  { key: 'likeCount', header: '点赞数' },
-  { key: 'followerCount', header: '粉丝数' },
-  { key: 'collectCount', header: '收藏数' }
-]
 
 const STATUS_META = {
   0: { text: '待处理', type: 'info' },
@@ -286,18 +191,20 @@ const STATUS_META = {
 const monitorType = ref(0)
 const keywordGroups = ref([])
 const sourceGroups = ref([])
-const fieldOptions = ref([...FALLBACK_FIELDS])
-const selectedFields = ref([...DEFAULT_FIELDS])
 
 const form = reactive({
-  settingId: null,
-  keywords: '',
-  excludeKeywords: '',
-  timeRange: 'LAST_7_DAYS',
-  customRange: [],
-  sources: [],
-  emotions: [],
-  riskLevels: []
+  taskName: '',
+  settingId: null
+})
+
+const filterForm = reactive({
+  taskName: '',
+  monitorType: null
+})
+
+const appliedFilter = reactive({
+  taskName: '',
+  monitorType: null
 })
 
 const tasks = ref([])
@@ -330,60 +237,45 @@ function statusTagType(status) {
   return STATUS_META[status]?.type || 'info'
 }
 
-function resetFields() {
-  selectedFields.value = [...DEFAULT_FIELDS]
-}
-
-function validate() {
-  if (!selectedFields.value.length) {
-    ElMessage.warning('请选择导出字段')
+function validate(needName) {
+  if (needName && !form.taskName.trim()) {
+    ElMessage.warning('请输入任务名称')
     return false
   }
   if (monitorType.value !== 0 && !form.settingId) {
     ElMessage.warning('请选择监测方案')
     return false
   }
-  if (form.timeRange === 'CUSTOM' && form.customRange?.length !== 2) {
-    ElMessage.warning('请选择完整的自定义时间范围')
-    return false
-  }
   return true
 }
 
 function buildPayload() {
-  const { startTime, endTime } = resolveTimeRange(form.timeRange, form.customRange)
   const payload = {
     monitorType: monitorType.value,
     searchScope: 'FULL_TEXT',
     sortBy: 'createdAt',
     sortOrder: 'desc',
-    fields: [...selectedFields.value]
+    fields: [...DEFAULT_FIELDS]
   }
   if (monitorType.value !== 0) {
     payload.settingId = form.settingId
   }
-  if (form.keywords.trim()) payload.keywords = form.keywords.trim()
-  if (form.excludeKeywords.trim()) payload.excludeKeywords = form.excludeKeywords.trim()
-  if (startTime) payload.startTime = startTime
-  if (endTime) payload.endTime = endTime
-  if (form.sources.length) {
-    payload.sources = form.sources.map((label) => SITE_SOURCE_BY_LABEL[label] || label)
-  }
-  if (form.emotions.length) payload.emotions = [...form.emotions]
-  if (form.riskLevels.length) payload.riskLevels = [...form.riskLevels]
+  const name = form.taskName.trim()
+  if (name) payload.taskName = name
   return payload
 }
 
-function stampName(prefix) {
-  return `${prefix}_${formatDateTime(new Date()).replace(/[: -]/g, '')}.xlsx`
+function exportFileName(fallback) {
+  const name = form.taskName.trim()
+  return name ? `${name}.xlsx` : fallback
 }
 
 async function handleRealtime() {
-  if (!validate()) return
+  if (!validate(false)) return
   realtimeLoading.value = true
   try {
     const blob = await exportRealtime({ ...buildPayload(), scope: 'first_1000' })
-    downloadBlob(blob, stampName('文章导出'))
+    downloadBlob(blob, exportFileName(`文章导出_${formatDateTime(new Date()).replace(/[: -]/g, '')}.xlsx`))
     ElMessage.success('实时导出已开始下载')
   } catch (error) {
     ElMessage.error(error.message || '实时导出失败')
@@ -393,7 +285,7 @@ async function handleRealtime() {
 }
 
 async function handleCreateTask() {
-  if (!validate()) return
+  if (!validate(true)) return
   creating.value = true
   try {
     const task = await createExportTask({ ...buildPayload(), scope: 'all' })
@@ -422,12 +314,29 @@ async function handleDownload(row) {
 async function loadTasks(silent = false) {
   if (!silent) listLoading.value = true
   try {
-    tasks.value = (await fetchExportTasks()) || []
+    const params = {}
+    if (appliedFilter.taskName) params.taskName = appliedFilter.taskName
+    if (appliedFilter.monitorType !== null && appliedFilter.monitorType !== undefined) {
+      params.monitorType = appliedFilter.monitorType
+    }
+    tasks.value = (await fetchExportTasks(params)) || []
   } catch (error) {
     if (!silent) ElMessage.error(error.message || '任务加载失败')
   } finally {
     if (!silent) listLoading.value = false
   }
+}
+
+function handleTaskSearch() {
+  appliedFilter.taskName = filterForm.taskName.trim()
+  appliedFilter.monitorType = filterForm.monitorType ?? null
+  loadTasks()
+}
+
+function resetTaskSearch() {
+  filterForm.taskName = ''
+  filterForm.monitorType = null
+  handleTaskSearch()
 }
 
 let pollTimer = null
@@ -472,14 +381,6 @@ watch(monitorType, (value) => {
 onMounted(async () => {
   await loadTasks()
   if (hasActiveTask()) startPolling()
-  try {
-    const fields = await fetchExportFields()
-    if (fields?.length) {
-      fieldOptions.value = fields
-    }
-  } catch (error) {
-    console.warn('导出字段加载失败，使用内置字段列表', error)
-  }
 })
 
 onBeforeUnmount(() => {
@@ -537,17 +438,18 @@ onBeforeUnmount(() => {
   color: var(--text-muted);
 }
 
-.row {
+.form-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 9px 0;
-  border-top: 1px dashed #e8eef7;
+  gap: 10px 20px;
+  padding-top: 4px;
 }
 
-.row:first-of-type {
-  border-top: none;
+.form-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .label {
@@ -556,32 +458,28 @@ onBeforeUnmount(() => {
   color: var(--text-muted);
 }
 
-.text-input {
-  width: 220px;
+.task-name-input {
+  width: 260px;
 }
 
 .setting-select {
+  width: 200px;
+}
+
+.task-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 12px;
+  border-top: 1px dashed #e8eef7;
+}
+
+.search-input {
   width: 220px;
 }
 
-.custom-time {
-  width: 340px;
-}
-
-.narrow-select {
-  width: 150px;
-}
-
-.fields-select {
-  width: 420px;
-}
-
-.reset-fields {
-  color: var(--text-muted);
-}
-
-.media-group {
-  flex-wrap: wrap;
+.search-select {
+  width: 140px;
 }
 
 .task-table {

@@ -1,12 +1,12 @@
 export const SITE_OPTIONS = [
-  { code: 1, label: '抖音', short: '抖', color: '#161823', bg: 'rgba(22, 24, 35, 0.08)', logo: '/sites/douyin.svg' },
-  { code: 2, label: '小红书', short: '红', color: '#ff2442', bg: 'rgba(255, 36, 66, 0.08)', logo: '/sites/xiaohongshu.svg' },
-  { code: 3, label: 'bilibili', short: 'B', color: '#fb7299', bg: 'rgba(251, 114, 153, 0.1)', logo: '/sites/bilibili.svg' },
-  { code: 4, label: '微博', short: '微', color: '#e6162d', bg: 'rgba(230, 22, 45, 0.08)', logo: '/sites/weibo.svg' },
-  { code: 5, label: '今日头条', short: '头', color: '#f04142', bg: 'rgba(240, 65, 66, 0.08)', logo: '/sites/toutiao.svg' },
-  { code: 6, label: '快手', short: '快', color: '#ff4906', bg: 'rgba(255, 73, 6, 0.08)', logo: '/sites/kuaishou.svg' },
-  { code: 7, label: '贴吧', short: '贴', color: '#2932e1', bg: 'rgba(41, 50, 225, 0.08)', logo: '/sites/tieba.svg' },
-  { code: 8, label: '知乎', short: '知', color: '#0084ff', bg: 'rgba(0, 132, 255, 0.08)', logo: '/sites/zhihu.svg' }
+  { code: 1, label: '抖音', short: '抖', color: '#161823', bg: 'rgba(22, 24, 35, 0.08)', logo: '/sites/douyin.png' },
+  { code: 2, label: '小红书', short: '红', color: '#ff2442', bg: 'rgba(255, 36, 66, 0.08)', logo: '/sites/xiaohongshu.png' },
+  { code: 3, label: 'bilibili', short: 'B', color: '#fb7299', bg: 'rgba(251, 114, 153, 0.1)', logo: '/sites/bilibili.ico' },
+  { code: 4, label: '微博', short: '微', color: '#e6162d', bg: 'rgba(230, 22, 45, 0.08)', logo: '/sites/weibo.png' },
+  { code: 5, label: '今日头条', short: '头', color: '#f04142', bg: 'rgba(240, 65, 66, 0.08)', logo: '/sites/toutiao.png' },
+  { code: 6, label: '快手', short: '快', color: '#ff4906', bg: 'rgba(255, 73, 6, 0.08)', logo: '/sites/kuaishou.png' },
+  { code: 7, label: '贴吧', short: '贴', color: '#2932e1', bg: 'rgba(41, 50, 225, 0.08)', logo: '/sites/tieba.ico' },
+  { code: 8, label: '知乎', short: '知', color: '#0084ff', bg: 'rgba(0, 132, 255, 0.08)', logo: '/sites/zhihu.ico' }
 ]
 
 export const SITE_BY_CODE = Object.fromEntries(
@@ -17,16 +17,9 @@ export const SITE_LABEL_BY_CODE = Object.fromEntries(
   SITE_OPTIONS.map((site) => [String(site.code), site.label])
 )
 
-export const SITE_SOURCE_BY_LABEL = {
-  抖音: 'douyin',
-  小红书: 'xiaohongshu',
-  bilibili: 'bilibili',
-  微博: 'weibo',
-  今日头条: 'toutiao',
-  快手: 'kuaishou',
-  贴吧: 'tieba',
-  知乎: 'zhihu'
-}
+export const SITE_CODE_BY_LABEL = Object.fromEntries(
+  SITE_OPTIONS.map((site) => [site.label, String(site.code)])
+)
 
 export const EMOTION_OPTIONS = [
   { value: '正面', label: '正面', type: 'success', color: '#12a56a' },
@@ -87,4 +80,4 @@ export const KEYWORD_SYNTAX_TIPS = [
   { symbol: '()', label: '组合条件', example: '深圳+(男生|男性)' }
 ]
 
-export const DEFAULT_PAGE_SIZES = [10, 20, 50]
+export const DEFAULT_PAGE_SIZES = [50, 100]

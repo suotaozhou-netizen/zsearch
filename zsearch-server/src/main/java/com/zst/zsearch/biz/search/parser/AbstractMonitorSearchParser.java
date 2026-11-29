@@ -49,6 +49,7 @@ abstract class AbstractMonitorSearchParser implements MonitorSearchParser {
         condition.setSearchScope(EsSearchScope.from(dto.getSearchScope()).name());
         applyTimeRange(condition, dto);
         condition.setSources(normalizeValues(dto.getSources()));
+        condition.setSiteIds(normalizeValues(dto.getSiteIds()));
         condition.setEmotions(normalizeValues(dto.getEmotions()));
         condition.setRiskLevels(normalizeValues(dto.getRiskLevels()));
         return condition;
@@ -62,6 +63,7 @@ abstract class AbstractMonitorSearchParser implements MonitorSearchParser {
         target.setStartTime(source.getStartTime());
         target.setEndTime(source.getEndTime());
         target.setSources(source.getSources());
+        target.setSiteIds(source.getSiteIds());
         target.setEmotions(source.getEmotions());
         target.setRiskLevels(source.getRiskLevels());
     }
@@ -72,6 +74,7 @@ abstract class AbstractMonitorSearchParser implements MonitorSearchParser {
                 || condition.getStartTime() != null
                 || condition.getEndTime() != null
                 || hasValues(condition.getSources())
+                || hasValues(condition.getSiteIds())
                 || hasValues(condition.getEmotions())
                 || hasValues(condition.getRiskLevels());
     }

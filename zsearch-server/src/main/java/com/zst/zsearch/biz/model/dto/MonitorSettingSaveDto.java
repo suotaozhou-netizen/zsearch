@@ -20,9 +20,9 @@ public class MonitorSettingSaveDto {
     private String name;
 
     @NotBlank(message = "关键词不能为空")
-    @Size(max = 2000, message = "关键词最长 2000 个字符")
+    @Size(max = 10000, message = "关键词最长 10000 个字符")
     private String keywords;
 
-    @Size(max = 2000, message = "排除关键词最长 2000 个字符")
+    @Size(max = 10000, message = "排除关键词最长 10000 个字符")
     private String excludeKeywords;
 }

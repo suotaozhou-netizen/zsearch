@@ -41,7 +41,6 @@
             <Folder v-else />
           </el-icon>
           <span class="group-name one-line">{{ group.name }}</span>
-          <span class="group-count">{{ (group.children || []).length }}</span>
           <div v-if="groupCrud" class="row-actions" @click.stop>
             <el-tooltip content="新建方案" placement="top">
               <el-button link class="row-action" :icon="Plus" @click="emit('create-setting', group)" />
@@ -69,9 +68,6 @@
             <span class="unit-dot"></span>
             <div class="unit-copy">
               <span class="unit-name one-line">{{ item.name }}</span>
-              <span class="unit-meta one-line">
-                <slot name="item-meta" :item="item" />
-              </span>
             </div>
             <div class="row-actions" @click.stop>
               <el-dropdown trigger="click" @command="(command) => handleItemCommand(command, item)">
@@ -334,13 +330,6 @@ watch(
   color: #3b4b62;
 }
 
-.group-count {
-  min-width: 18px;
-  font-size: 11px;
-  color: #9ba8ba;
-  text-align: right;
-}
-
 .row-actions {
   display: flex;
   align-items: center;
@@ -375,7 +364,7 @@ watch(
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 46px;
+  min-height: 36px;
   padding: 6px 8px 6px 12px;
   margin: 2px 0;
   border-radius: 8px;
@@ -432,12 +421,6 @@ watch(
 .unit-row.active .unit-name {
   font-weight: 600;
   color: var(--brand);
-}
-
-.unit-meta {
-  margin-top: 2px;
-  font-size: 10.5px;
-  color: #9aa7b9;
 }
 
 .group-empty {

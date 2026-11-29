@@ -44,6 +44,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/login", "/actuator/health", "/actuator/health/**",
                                 "/actuator/info").permitAll()
+                        // <video> 无法携带 Authorization 头，媒体代理改为仅域名白名单的公开只读接口
+                        .requestMatchers("/api/media/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(authenticationEntryPoint)

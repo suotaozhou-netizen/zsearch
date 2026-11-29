@@ -24,6 +24,8 @@ public class ArticleSearchRequest implements ArticleFilterCondition {
 
     private List<String> sources;
 
+    private List<String> siteIds;
+
     private List<String> emotions;
 
     private List<String> riskLevels;

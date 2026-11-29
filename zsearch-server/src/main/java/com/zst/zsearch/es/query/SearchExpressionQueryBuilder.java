@@ -9,6 +9,7 @@ import com.zst.zsearch.util.SearchExpressionParser.Node;
 import com.zst.zsearch.util.SearchExpressionParser.Or;
 import com.zst.zsearch.util.SearchExpressionParser.Term;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class SearchExpressionQueryBuilder {
@@ -40,13 +41,18 @@ public final class SearchExpressionQueryBuilder {
         if (node instanceof Term term) {
             return termQuery(term.value(), scope);
         }
-        if (node instanceof And and) {
-            return boolMust(buildNode(and.left(), nearSlop, scope),
-                    buildNode(and.right(), nearSlop, scope));
+        if (node instanceof And) {
+            List<Query> clauses = new ArrayList<>();
+            collectClauses(node, And.class, nearSlop, scope, clauses);
+            return Query.of(query -> query.bool(bool -> bool.must(clauses)));
         }
-        if (node instanceof Or or) {
-            return boolShould(buildNode(or.left(), nearSlop, scope),
-                    buildNode(or.right(), nearSlop, scope));
+        if (node instanceof Or) {
+            List<Query> clauses = new ArrayList<>();
+            collectClauses(node, Or.class, nearSlop, scope, clauses);
+            return Query.of(query -> query.bool(bool -> bool
+                    .should(clauses)
+                    .minimumShouldMatch("1")
+            ));
         }
         if (node instanceof Near near) {
             return nearQuery(near, nearSlop, scope);
@@ -58,20 +64,24 @@ public final class SearchExpressionQueryBuilder {
         return Query.of(query -> query.multiMatch(multiMatch -> multiMatch
                 .query(value)
                 .fields(scope.getQueryFields())
-                .type(TextQueryType.BestFields)
-                .minimumShouldMatch("100%")
+                .type(TextQueryType.Phrase)
         ));
     }
 
-    private static Query boolMust(Query left, Query right) {
-        return Query.of(query -> query.bool(bool -> bool.must(left, right)));
-    }
-
-    private static Query boolShould(Query left, Query right) {
-        return Query.of(query -> query.bool(bool -> bool
-                .should(left, right)
-                .minimumShouldMatch("1")
-        ));
+    // 展平同运算符链，避免 500 个关键词形成 500 层嵌套 bool（ES 嵌套深度上限 20）
+    private static void collectClauses(Node node, Class<?> operator, int nearSlop,
+                                       EsSearchScope scope, List<Query> clauses) {
+        if (operator == And.class && node instanceof And and) {
+            collectClauses(and.left(), operator, nearSlop, scope, clauses);
+            collectClauses(and.right(), operator, nearSlop, scope, clauses);
+            return;
+        }
+        if (operator == Or.class && node instanceof Or or) {
+            collectClauses(or.left(), operator, nearSlop, scope, clauses);
+            collectClauses(or.right(), operator, nearSlop, scope, clauses);
+            return;
+        }
+        clauses.add(buildNode(node, nearSlop, scope));
     }
 
     private static Query nearQuery(Near near, int maxGaps, EsSearchScope scope) {

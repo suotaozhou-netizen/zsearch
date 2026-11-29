@@ -40,6 +40,10 @@ ALTER TABLE monitor_setting
     ADD COLUMN create_user_id   INT         DEFAULT NULL          COMMENT '创建用户id' AFTER update_time,
     ADD COLUMN create_user_name VARCHAR(50) DEFAULT NULL          COMMENT '创建用户名' AFTER create_user_id;
 
+ALTER TABLE monitor_setting
+    MODIFY COLUMN keywords         TEXT DEFAULT NULL COMMENT '关键词表达式（+ AND / | OR / * NEAR / () 分组）',
+    MODIFY COLUMN exclude_keywords TEXT DEFAULT NULL COMMENT '排除词表达式';
+
 -- -----------------------------------------------------------------------------
 -- 第 2 步：创建当前结构的信息源监测表（与 schema.sql 保持一致）
 -- -----------------------------------------------------------------------------
@@ -60,8 +64,8 @@ CREATE TABLE IF NOT EXISTS source_monitor_setting (
     id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
     group_id         BIGINT        NOT NULL                COMMENT '所属分组 id',
     name             VARCHAR(30)   NOT NULL                COMMENT '方案名',
-    keywords         VARCHAR(2000) DEFAULT NULL            COMMENT '关键词表达式',
-    exclude_keywords VARCHAR(2000) DEFAULT NULL            COMMENT '排除词表达式',
+    keywords         TEXT          DEFAULT NULL            COMMENT '关键词表达式',
+    exclude_keywords TEXT          DEFAULT NULL            COMMENT '排除词表达式',
     status           TINYINT       NOT NULL DEFAULT 0      COMMENT '0:正常 1:删除',
     site_ids         VARCHAR(1000) DEFAULT NULL            COMMENT '固定监测平台，逗号分隔的 siteId 编码',
     uids             VARCHAR(2000) DEFAULT NULL            COMMENT '固定监测平台账号，逗号分隔',

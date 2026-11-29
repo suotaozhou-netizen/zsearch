@@ -1,17 +1,18 @@
 package com.zst.zsearch.biz.search.export;
 
-import com.zst.zsearch.es.dto.Article;
-import com.zst.zsearch.es.dto.ArticleExportBatch;
-import com.zst.zsearch.es.dto.ArticleSearchRequest;
-import com.zst.zsearch.es.service.ArticleSearchService;
 import co.elastic.clients.elasticsearch._types.FieldValue;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.zst.zsearch.biz.mapper.ExportTaskMapper;
 import com.zst.zsearch.biz.model.entity.ExportTask;
+import com.zst.zsearch.es.dto.Article;
+import com.zst.zsearch.es.dto.ArticleExportBatch;
+import com.zst.zsearch.es.dto.ArticleSearchRequest;
+import com.zst.zsearch.es.service.ArticleSearchService;
+import com.zst.zsearch.util.MinioClient;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
@@ -30,13 +31,16 @@ public class ArticleExportTaskRunner {
     private final ExportTaskMapper exportTaskMapper;
     private final ArticleSearchService articleSearchService;
     private final ArticleExportConditionResolver conditionResolver;
+    private final MinioClient minioClient;
 
     public ArticleExportTaskRunner(ExportTaskMapper exportTaskMapper,
                                    ArticleSearchService articleSearchService,
-                                   ArticleExportConditionResolver conditionResolver) {
+                                   ArticleExportConditionResolver conditionResolver,
+                                   MinioClient minioClient) {
         this.exportTaskMapper = exportTaskMapper;
         this.articleSearchService = articleSearchService;
         this.conditionResolver = conditionResolver;
+        this.minioClient = minioClient;
     }
 
     @Async("exportTaskExecutor")
@@ -75,9 +79,9 @@ public class ArticleExportTaskRunner {
             return;
         }
 
-        Path file = ExportConstants.taskFile(taskId);
+        String objectName = minioClient.exportObjectName(taskId);
+        Path tempFile = null;
         try {
-            ExportConstants.ensureExportDir();
             ArticleExportRequest request = JSON.parseObject(task.getQueryParams(), ArticleExportRequest.class);
             if (request == null) {
                 throw new IllegalStateException("导出条件快照解析失败");
@@ -88,13 +92,17 @@ public class ArticleExportTaskRunner {
             log.info("离线导出开始: taskId={}, totalRows={}, columns={}",
                     taskId, task.getTotalRows(), columns.size());
 
-            int exported = writeWorkbook(taskId, file, searchRequest, columns, esFields);
+            tempFile = Files.createTempFile(ExportConstants.TEMP_FILE_PREFIX, ExportConstants.FILE_SUFFIX);
+            int exported = writeWorkbook(taskId, tempFile, searchRequest, columns, esFields);
+            minioClient.upload(objectName, tempFile, ExportConstants.XLSX_CONTENT_TYPE);
             markSuccess(taskId, exported);
-            log.info("离线导出完成: taskId={}, exported={}, file={}", taskId, exported, file);
+            log.info("离线导出完成: taskId={}, exported={}, object={}", taskId, exported, objectName);
         } catch (Exception e) {
             log.error("离线导出失败: taskId={}", taskId, e);
-            deleteQuietly(file);
+            minioClient.removeQuietly(objectName);
             markFailed(taskId, e);
+        } finally {
+            deleteQuietly(tempFile);
         }
     }
 
@@ -163,10 +171,13 @@ public class ArticleExportTaskRunner {
     }
 
     private void deleteQuietly(Path file) {
+        if (file == null) {
+            return;
+        }
         try {
             Files.deleteIfExists(file);
         } catch (Exception e) {
-            log.warn("删除失败的导出文件异常: file={}", file, e);
+            log.warn("删除导出临时文件异常: file={}", file, e);
         }
     }
 }

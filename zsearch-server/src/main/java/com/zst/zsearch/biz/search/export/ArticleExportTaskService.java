@@ -9,21 +9,20 @@ import com.zst.zsearch.biz.model.entity.ExportTask;
 import com.zst.zsearch.es.dto.ArticleSearchRequest;
 import com.zst.zsearch.es.service.ArticleSearchService;
 import com.zst.zsearch.es.support.EsQueryLogSupport;
+import com.zst.zsearch.util.MinioClient;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Objects;
 
 @Slf4j
 @Service
@@ -36,15 +35,18 @@ public class ArticleExportTaskService {
     private final ArticleSearchService articleSearchService;
     private final ArticleExportConditionResolver conditionResolver;
     private final ArticleExportTaskRunner taskRunner;
+    private final MinioClient minioClient;
 
     public ArticleExportTaskService(ExportTaskMapper exportTaskMapper,
                                     ArticleSearchService articleSearchService,
                                     ArticleExportConditionResolver conditionResolver,
-                                    ArticleExportTaskRunner taskRunner) {
+                                    ArticleExportTaskRunner taskRunner,
+                                    MinioClient minioClient) {
         this.exportTaskMapper = exportTaskMapper;
         this.articleSearchService = articleSearchService;
         this.conditionResolver = conditionResolver;
         this.taskRunner = taskRunner;
+        this.minioClient = minioClient;
     }
 
     public ExportTaskVo create(ArticleExportRequest request) {
@@ -69,7 +71,7 @@ public class ArticleExportTaskService {
         LocalDateTime now = LocalDateTime.now();
         ExportTask task = new ExportTask();
         task.setMonitorType(request.getMonitorType());
-        task.setTaskName("文章导出-" + now.format(TASK_NAME_TIME));
+        task.setTaskName(resolveTaskName(request.getTaskName(), now));
         task.setQueryParams(JSON.toJSONString(request));
         task.setTotalRows((int) total);
         task.setExportedRows(0);
@@ -87,46 +89,65 @@ public class ArticleExportTaskService {
     }
 
     public ExportTaskVo get(Long id) {
-        return ExportTaskVo.from(requireOwnedTask(id));
+        return ExportTaskVo.from(requireTask(id));
     }
 
-    public List<ExportTaskVo> list() {
-        LoginUser user = AuthUtils.currentUser();
+    public List<ExportTaskVo> list(String taskName, Integer monitorType) {
+        String keyword = taskName == null ? null : taskName.trim();
         List<ExportTask> tasks = exportTaskMapper.selectList(new LambdaQueryWrapper<ExportTask>()
-                .eq(ExportTask::getCreateUserId, user.id())
+                .like(StringUtils.hasText(keyword), ExportTask::getTaskName, keyword)
+                .eq(monitorType != null, ExportTask::getMonitorType, monitorType)
                 .orderByDesc(ExportTask::getId)
                 .last("LIMIT " + LIST_LIMIT));
         return tasks.stream().map(ExportTaskVo::from).toList();
     }
 
     public void download(Long id, HttpServletResponse response) throws IOException {
-        ExportTask task = requireOwnedTask(id);
+        ExportTask task = requireTask(id);
         if (!Integer.valueOf(ExportTaskStatus.SUCCESS.getCode()).equals(task.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "任务尚未成功完成，无法下载");
         }
-        Path file = ExportConstants.taskFile(id);
-        if (!Files.exists(file)) {
+        String objectName = minioClient.exportObjectName(id);
+        Long size;
+        try {
+            size = minioClient.statSize(objectName);
+        } catch (IllegalStateException e) {
+            log.error("离线导出文件查询失败: taskId={}, object={}, message={}", id, objectName, e.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "导出文件存储服务不可用", e);
+        }
+        if (size == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "导出文件不存在，请重新发起导出");
         }
 
         String fileName = safeFileName(task.getTaskName()) + ExportConstants.FILE_SUFFIX;
         response.setContentType(ExportConstants.XLSX_CONTENT_TYPE);
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ExportConstants.contentDisposition(fileName));
-        response.setContentLengthLong(Files.size(file));
-        try (InputStream inputStream = Files.newInputStream(file)) {
+        response.setContentLengthLong(size);
+        try (InputStream inputStream = minioClient.openStream(objectName)) {
             inputStream.transferTo(response.getOutputStream());
+        } catch (IllegalStateException e) {
+            log.error("离线导出文件读取失败: taskId={}, object={}, message={}", id, objectName, e.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "导出文件存储服务不可用", e);
         }
         response.flushBuffer();
-        log.info("离线导出下载: taskId={}, file={}, user={}", id, file, task.getCreateUserName());
+        log.info("离线导出下载: taskId={}, bucket={}, object={}, user={}",
+                id, minioClient.bucket(), objectName, task.getCreateUserName());
     }
 
-    private ExportTask requireOwnedTask(Long id) {
-        LoginUser user = AuthUtils.currentUser();
+    private ExportTask requireTask(Long id) {
         ExportTask task = exportTaskMapper.selectById(id);
-        if (task == null || !Objects.equals(task.getCreateUserId(), user.id())) {
+        if (task == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "导出任务不存在: " + id);
         }
         return task;
+    }
+
+    private static String resolveTaskName(String requested, LocalDateTime now) {
+        String name = requested == null ? "" : requested.trim();
+        if (name.isEmpty()) {
+            return "文章导出-" + now.format(TASK_NAME_TIME);
+        }
+        return name.length() > 100 ? name.substring(0, 100) : name;
     }
 
     private static String safeFileName(String taskName) {

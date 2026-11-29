@@ -74,6 +74,7 @@ final class ArticleQueryFactory {
         }
 
         addTermsFilter(bool, "source", condition.getSources());
+        addTermsFilter(bool, "siteId", condition.getSiteIds());
         addTermsFilter(bool, "emotion", condition.getEmotions());
         addTermsFilter(bool, "risk_level", condition.getRiskLevels());
         if (condition.getFilters() != null) {

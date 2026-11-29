@@ -46,8 +46,8 @@ Kafka 消息 → Flink（校验 / 去重 / 富化）→ Elasticsearch 7.17.29
   - `zsearch-server/src/main/java/com/zst/zsearch/pipeline/service/ArticlePipelineWorker.java`（`@Scheduled` 每秒轮询 `article_ingest_task`，P2 由 Flink 取代）
   - `pipeline/service/ArticleDocumentAssembler.java`（薄适配器，内部持有 `EnricherChain`，仅负责注入 `summaryLength`）
   - `es/service/ArticleExcelImportService.java`（直写 ES 的旁路，P3 统一走消息契约）
-- 采集端已删除旧的 MySQL `article_ingest_task` 入库链路；7 个平台（xhs/dy/ks/bili/wb/tieba/zhihu）的 content/comment 统一发布到 Kafka `search-topic`。Flink 适配层当前仅支持 `bili`/`dy` 的 content，其余平台事件进入适配 DLQ。
-- `SiteId` 当前只有 1..5（抖音/小红书/bilibili/微博/今日头条），**缺少快手/贴吧/知乎编码**，见第 13 节未决问题。
+- 采集端已删除旧的 MySQL `article_ingest_task` 入库链路；7 个平台（xhs/dy/ks/bili/wb/tieba/zhihu）的 content/comment 统一发布到 Kafka `search-topic`。Flink 适配层已支持这 7 个平台的 content 事件，未知平台进入适配 DLQ。
+- `SiteId` 已覆盖 1..8（抖音/小红书/bilibili/微博/今日头条/快手/贴吧/知乎）；今日头条暂无采集端，不对应任何 Kafka platform。
 - 现有 ES mapping 的字段命名是 **SNAKE_CASE**（`created_at`、`risk_level`、`text_length`…），仅 `homeUrl/siteId/userId/imageList/videoList` 为显式驼峰。Flink sink 与 server 必须使用同一个 SNAKE_CASE 映射器。
 
 ---
@@ -148,7 +148,7 @@ Kafka 消息 → Flink（校验 / 去重 / 富化）→ Elasticsearch 7.17.29
 | 生产者 | `acks=all`、`enable.idempotence=true` |
 | 重复投递 | 允许，下游去重与 ES 版本号会吸收 |
 
-采集端原生事件由 `CollectorEventAdapter` 转换为 4.2 的内部信封。`dataType=ping` 与评论事件在适配层直接跳过，不进入 DLQ；当前支持 `platform=bili|bilibili` 与 `platform=dy|douyin` 的 `dataType=content` 事件，其他平台进入适配 DLQ（`UNSUPPORTED_PLATFORM`）。
+采集端原生事件由 `CollectorEventAdapter` 转换为 4.2 的内部信封。`dataType=ping` 与评论事件在适配层直接跳过，不进入 DLQ；当前支持 `platform=bili|bilibili`、`dy|douyin`、`xhs|xiaohongshu`、`wb|weibo`、`ks|kuaishou`、`tieba`、`zhihu` 的 `dataType=content` 事件，其他平台进入适配 DLQ（`UNSUPPORTED_PLATFORM`）。
 
 ```json
 {
@@ -220,7 +220,7 @@ Kafka 消息 → Flink（校验 / 去重 / 富化）→ Elasticsearch 7.17.29
 | `articleId` | 32 位小写十六进制 = `md5(url.trim())`；同一 URL 必须稳定 |
 | `rawVersion` | 毫秒时间戳，**同一 articleId 单调递增**；适配层优先取 `last_modify_ts`，缺失时回退 `crawledAt` 或 Kafka 记录时间戳 |
 | `crawledAt` | 本次采集时间，ISO-8601 带时区 |
-| `article` | 原始业务字段。bili 映射：`video_url→url`、`desc→text`、`nickname→name`、`creator_hash→userId`、`create_time→createdAt`、`video_cover_url→imageList`、互动计数同名映射。dy 映射：`aweme_url→url`、`title→title`、`desc→text`、`nickname→name`、`creator_hash→userId`、`create_time→createdAt`、`cover_url→imageList`、`liked_count/comment_count/share_count/collected_count` 对应点赞/评论/转发/收藏 |
+| `article` | 原始业务字段。bili 映射：`video_url→url`、`desc→text`、`nickname→name`、`creator_hash→userId`、`create_time→createdAt`、`video_cover_url→imageList`、互动计数同名映射。dy 映射：`aweme_url→url`、`title→title`、`desc→text`、`nickname→name`、`creator_hash→userId`、`create_time→createdAt`、`cover_url→imageList`、`liked_count/comment_count/share_count/collected_count` 对应点赞/评论/转发/收藏。xhs：`note_url`（去掉 `xsec_token` 查询参数）→url，`image_list` 逗号分隔→imageList。wb：`content→text`（无 title）。ks：`video_url→url`、`video_cover_url→imageList`。tieba：`note_url→url`、`user_nickname→name`、`publish_time`（`yyyy-MM-dd HH:mm[:ss]`）→createdAt、`total_replay_num→commentCount`。zhihu：`content_url→url`、`content_text`（缺省回退 `desc`）→text、`user_nickname→name`、`voteup_count→likeCount`。所有平台 payload 的 `avatar` 统一映射到 `avatar`（空值不写入） |
 
 ### 4.3 必填校验（Flink 侧）
 
@@ -501,7 +501,7 @@ com.zst.zsearch.streaming
 ├── source/KafkaSourceFactory
 ├── source/ArticleRecordDeserializer
 ├── adapter/CollectorEventAdapter       # 原生事件 → IngestEnvelope，侧输出 DLQ
-├── adapter/CollectorArticleMapper      # 平台 payload 映射（bili / dy content）
+├── adapter/CollectorArticleMapper      # 平台 payload 映射（bili/dy/xhs/wb/ks/tieba/zhihu content）
 ├── validate/ArticleValidator
 ├── validate/ArticleValidateFunction   # 解析 + 校验，侧输出 DLQ
 ├── model/IngestRecord
@@ -696,7 +696,7 @@ restart-strategy.fixed-delay.delay: 10s
 
 | # | 问题 | 建议 |
 |---|---|---|
-| Q1 | `SiteId` 扩展：快手/贴吧/知乎的编码 | 建议 6=快手、7=贴吧、8=知乎，同时更新前端 `constants.js`，待确认 |
+| Q1 | `SiteId` 扩展：快手/贴吧/知乎的编码 | 已完成：6=快手、7=贴吧、8=知乎，前端 `constants.js` 同步；今日头条（5）暂无采集端 |
 | Q2 | Excel 导入（`ArticleExcelImportService`）是否改走 Kafka | 建议后续统一走 Kafka（保证富化与版本号一致）；本期保留现状 |
 | Q3 | 采集端生产者实现（`acks`、幂等、重试、spool） | 不在本期，待采集服务对接时确定 |
 | Q4 | `zsearch-server` 最终部署位置（101 或独立机器） | 当前按「不在 101」做容量预算 |

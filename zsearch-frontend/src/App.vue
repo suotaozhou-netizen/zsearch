@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   width: 224px;
   flex-shrink: 0;
-  background: #fff;
+  background: #eef4ff;
   border-right: 1px solid var(--border);
 }
 
@@ -383,13 +383,13 @@ onBeforeUnmount(() => {
 
 .nav-item:hover:not(.disabled) {
   color: var(--brand);
-  background: #f6f9ff;
+  background: rgba(255, 255, 255, 0.72);
 }
 
 .nav-item.active {
   color: var(--brand);
   font-weight: 600;
-  background: linear-gradient(90deg, #eef4ff 0%, #f8fbff 100%);
+  background: linear-gradient(90deg, #d8e7ff 0%, #e9f1ff 100%);
 }
 
 .nav-item.disabled {

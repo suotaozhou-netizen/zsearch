@@ -41,15 +41,24 @@ public class ElasticsearchConfig {
                 .setConnectTimeout(properties.getConnectTimeoutMs())
                 .setSocketTimeout(properties.getSocketTimeoutMs()));
 
+        CredentialsProvider credentialsProvider = null;
         if (StringUtils.hasText(properties.getUsername())) {
-            CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
+            credentialsProvider = new BasicCredentialsProvider();
             credentialsProvider.setCredentials(AuthScope.ANY, new UsernamePasswordCredentials(
                     properties.getUsername(),
                     properties.getPassword() == null ? "" : properties.getPassword()
             ));
-            builder.setHttpClientConfigCallback(httpClient ->
-                    httpClient.setDefaultCredentialsProvider(credentialsProvider));
         }
+        final CredentialsProvider finalCredentialsProvider = credentialsProvider;
+        builder.setHttpClientConfigCallback(httpClient -> {
+            // ES 不返回 Keep-Alive 头时 Apache 默认永久保留池中连接；跨公网空闲连接
+            // 可能已被链路设备回收，复用时会抛 Connection reset。限制为 30s。
+            httpClient.setKeepAliveStrategy((response, context) -> 30_000L);
+            if (finalCredentialsProvider != null) {
+                httpClient.setDefaultCredentialsProvider(finalCredentialsProvider);
+            }
+            return httpClient;
+        });
 
         return builder.build();
     }

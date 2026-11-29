@@ -20,6 +20,8 @@ public interface ArticleFilterCondition {
 
     List<String> getSources();
 
+    List<String> getSiteIds();
+
     List<String> getEmotions();
 
     List<String> getRiskLevels();

@@ -13,6 +13,7 @@ public class ExportTaskVo {
     private Long id;
     private Integer monitorType;
     private String taskName;
+    private String createUserName;
     private Integer totalRows;
     private Integer exportedRows;
     private Integer status;
@@ -26,6 +27,7 @@ public class ExportTaskVo {
         vo.setId(task.getId());
         vo.setMonitorType(task.getMonitorType());
         vo.setTaskName(task.getTaskName());
+        vo.setCreateUserName(task.getCreateUserName());
         vo.setTotalRows(task.getTotalRows());
         vo.setExportedRows(task.getExportedRows());
         vo.setStatus(task.getStatus());

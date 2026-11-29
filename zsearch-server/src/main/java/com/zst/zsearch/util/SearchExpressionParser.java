@@ -5,9 +5,9 @@ import java.util.List;
 
 public final class SearchExpressionParser {
 
-    // 方案关键词最长 2000 字；即时搜索的 500 字上限由请求 DTO 校验
-    public static final int MAX_EXPRESSION_LENGTH = 2000;
-    public static final int MAX_TERMS = 128;
+    // 最多 500 个关键词，长词场景下按每个词约 19 字预留总长度上限
+    public static final int MAX_EXPRESSION_LENGTH = 10000;
+    public static final int MAX_TERMS = 500;
     public static final int MAX_DEPTH = 10;
 
     private SearchExpressionParser() {

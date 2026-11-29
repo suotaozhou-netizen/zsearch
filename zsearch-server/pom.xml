@@ -21,6 +21,7 @@
         <mybatis-plus.version>3.5.18</mybatis-plus.version>
         <druid.version>1.2.28</druid.version>
         <hutool.version>5.8.48</hutool.version>
+        <minio.version>8.5.17</minio.version>
     </properties>
 
     <dependencies>
@@ -104,6 +105,13 @@
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
             <version>5.4.1</version>
+        </dependency>
+
+        <!-- MinIO 对象存储：离线导出文件存储 -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>${minio.version}</version>
         </dependency>
 
         <!-- Lombok：仅编译期使用，减少实体和 DTO 样板代码 -->

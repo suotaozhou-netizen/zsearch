@@ -1,6 +1,12 @@
 import axios from 'axios'
 
 const TOKEN_KEY = 'zsearch_token'
+const REFRESH_AHEAD_MS = 5 * 60 * 1000
+const SESSION_REFRESHED_EVENT = 'zsearch:session-refreshed'
+const UNAUTHORIZED_EVENT = 'zsearch:unauthorized'
+
+let refreshPromise = null
+let refreshTimer = null
 
 const http = axios.create({
   baseURL: '/api',
@@ -13,19 +19,91 @@ export function getToken() {
 
 export function setToken(token) {
   localStorage.setItem(TOKEN_KEY, token)
+  scheduleTokenRefresh()
 }
 
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
+  cancelTokenRefresh()
 }
 
-http.interceptors.request.use((config) => {
+function tokenExpiry(token) {
+  const part = String(token || '').split('.')[1]
+  if (!part) return 0
+  try {
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')
+    const bytes = Uint8Array.from(atob(padded), (char) => char.charCodeAt(0))
+    const payload = JSON.parse(new TextDecoder().decode(bytes))
+    return typeof payload.exp === 'number' ? payload.exp * 1000 : 0
+  } catch {
+    return 0
+  }
+}
+
+function cancelTokenRefresh() {
+  if (refreshTimer) {
+    clearTimeout(refreshTimer)
+    refreshTimer = null
+  }
+}
+
+function scheduleTokenRefresh() {
+  cancelTokenRefresh()
+  const expiry = tokenExpiry(getToken())
+  if (!expiry) return
+  // 提前 5 分钟续签，避免请求带着临界 token 发出；已临近过期时尽快执行
+  const delay = Math.max(expiry - Date.now() - REFRESH_AHEAD_MS, 5 * 1000)
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null
+    refreshToken().catch(() => {})
+  }, Math.min(delay, 2147483647))
+}
+
+http.interceptors.request.use(async (config) => {
+  if (refreshPromise && !config.skipAuthRefresh
+      && !String(config.url || '').includes('/auth/login')) {
+    try {
+      // 续签进行中：等待新 token，避免并发请求携带旧 token 撞 401
+      await refreshPromise
+    } catch {
+      // 续签失败时照常发送，由响应拦截器决定是否登出
+    }
+  }
   const token = getToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
+  } else if (config.headers) {
+    delete config.headers.Authorization
   }
   return config
 })
+
+async function normalizeError(error) {
+  const status = error.response?.status
+  if (error.response?.data instanceof Blob) {
+    const text = await error.response.data.text().catch(() => '')
+    let message = ''
+    try {
+      const parsed = JSON.parse(text)
+      message = parsed.message || parsed.error || ''
+    } catch {
+      message = text
+    }
+    const wrapped = new Error(message || '请求失败')
+    wrapped.status = status
+    wrapped.response = error.response
+    return wrapped
+  }
+  const message = error.response?.data?.message
+    || error.response?.data?.error
+    || error.message
+    || '网络异常'
+  const wrapped = new Error(message)
+  wrapped.status = status
+  wrapped.response = error.response
+  return wrapped
+}
 
 http.interceptors.response.use(
   (response) => {
@@ -40,38 +118,27 @@ http.interceptors.response.use(
     }
     return body
   },
-  (error) => {
+  async (error) => {
     const status = error.response?.status
-    const isLoginRequest = String(error.config?.url || '').includes('/auth/login')
+    const config = error.config || {}
+    const isLoginRequest = String(config.url || '').includes('/auth/login')
+
     if (status === 401 && !isLoginRequest) {
-      clearToken()
-      window.dispatchEvent(new CustomEvent('zsearch:unauthorized'))
+      if (config.skipAuthRefresh || config.authRetried) {
+        // 续签请求本身被拒，或换新 token 重试后仍 401：会话不可恢复
+        clearToken()
+        window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT))
+      } else {
+        config.authRetried = true
+        try {
+          await refreshToken()
+          return http(config)
+        } catch {
+          // 续签失败时会话清理由 refresh 请求自身的 401 分支负责
+        }
+      }
     }
-    if (error.response?.data instanceof Blob) {
-      return error.response.data.text()
-        .catch(() => '')
-        .then((text) => {
-          let message = ''
-          try {
-            const parsed = JSON.parse(text)
-            message = parsed.message || parsed.error || ''
-          } catch {
-            message = text
-          }
-          const wrapped = new Error(message || '请求失败')
-          wrapped.status = status
-          wrapped.response = error.response
-          return Promise.reject(wrapped)
-        })
-    }
-    const message = error.response?.data?.message
-      || error.response?.data?.error
-      || error.message
-      || '网络异常'
-    const wrapped = new Error(message)
-    wrapped.status = status
-    wrapped.response = error.response
-    return Promise.reject(wrapped)
+    return Promise.reject(await normalizeError(error))
   }
 )
 
@@ -93,7 +160,20 @@ export function login(payload) {
 }
 
 export function refreshToken() {
-  return post('/auth/refresh')
+  if (!refreshPromise) {
+    refreshPromise = http.post('/auth/refresh', null, { skipAuthRefresh: true })
+      .then((data) => {
+        if (data?.token) {
+          setToken(data.token)
+        }
+        window.dispatchEvent(new CustomEvent(SESSION_REFRESHED_EVENT, { detail: data || {} }))
+        return data
+      })
+      .finally(() => {
+        refreshPromise = null
+      })
+  }
+  return refreshPromise
 }
 
 export function fetchCurrentUser() {
@@ -204,12 +284,23 @@ export function fetchExportTask(id) {
   return get(`/export/task/${id}`)
 }
 
-export function fetchExportTasks() {
-  return get('/export/tasks')
+export function fetchExportTasks(params) {
+  return get('/export/tasks', params)
 }
 
 export function downloadExportTask(id) {
   return http.get(`/export/download/${id}`, { responseType: 'blob', timeout: 120000 })
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !getToken()) return
+  if (tokenExpiry(getToken()) - Date.now() < REFRESH_AHEAD_MS) {
+    refreshToken().catch(() => {})
+  } else {
+    scheduleTokenRefresh()
+  }
+})
+
+scheduleTokenRefresh()
 
 export default http

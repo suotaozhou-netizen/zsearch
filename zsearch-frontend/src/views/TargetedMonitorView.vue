@@ -19,9 +19,7 @@
       @create-setting="(group) => openSettingDialog({ group })"
       @edit-setting="(item) => openSettingDialog({ setting: item })"
       @delete-setting="removeSetting"
-    >
-      <template #item-meta="{ item }">{{ unitMeta(item) }}</template>
-    </MonitorSidebar>
+    />
 
     <section class="workbench">
       <template v-if="selected">
@@ -83,6 +81,8 @@
                   :highlight-terms="highlightTerms"
                   :empty-text="emptyText"
                   empty-tip="可以调整时间范围或方案内筛选条件后重试"
+                  :sort-by="sortField"
+                  :export-params="exportQuery"
                   @update:page="handlePageChange"
                   @update:page-size="handleSizeChange"
                 />
@@ -203,7 +203,7 @@
             v-model="settingDialog.form.keywords"
             type="textarea"
             :rows="2"
-            maxlength="2000"
+            maxlength="10000"
             show-word-limit
             placeholder="留空表示监测所选平台/账号的全部内容"
           />
@@ -224,7 +224,7 @@
             v-model="settingDialog.form.excludeKeywords"
             type="textarea"
             :rows="2"
-            maxlength="2000"
+            maxlength="10000"
             show-word-limit
             placeholder="命中的信息将被排除，可留空"
           />
@@ -284,7 +284,7 @@ const total = ref(0)
 const loading = ref(false)
 const dirty = ref(false)
 const refreshKey = ref(0)
-const pagination = reactive({ page: 1, size: 10 })
+const pagination = reactive({ page: 1, size: 50 })
 
 const filters = reactive({
   timeRange: 'LAST_7_DAYS',
@@ -365,15 +365,8 @@ const headerMeta = computed(() => [
 const statsQuery = computed(() => (
   selected.value ? buildQueryPayload(effectiveQuery()) : null
 ))
-
-function unitMeta(item) {
-  const labels = (item.siteIds || [])
-    .map((code) => SITE_BY_CODE[String(code)]?.label)
-    .filter(Boolean)
-  const account = (item.uids || []).length
-  const head = labels.slice(0, 2).join('/') || '未选平台'
-  return account ? `${head} · ${account} 个账号` : `${head} · 全账号`
-}
+const sortField = computed(() => (applied.sort || 'createdAt:desc').split(':')[0])
+const exportQuery = computed(() => buildQueryPayload(effectiveQuery()))
 
 function effectiveQuery() {
   return {

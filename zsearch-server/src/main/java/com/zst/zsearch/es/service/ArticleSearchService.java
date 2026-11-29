@@ -24,6 +24,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -110,7 +111,7 @@ public class ArticleSearchService {
 
         long startedAt = System.currentTimeMillis();
         try {
-            SearchResponse<Article> response = client.search(searchRequest, Article.class);
+            SearchResponse<Article> response = searchWithRetry(searchRequest);
             long total = response.hits().total() == null ? 0 : response.hits().total().value();
             log.info("ES 检索完成: index={}, total={}, returned={}, took={}ms, cost={}ms",
                     properties.getIndexName(), total, response.hits().hits().size(),
@@ -141,7 +142,7 @@ public class ArticleSearchService {
 
         long startedAt = System.currentTimeMillis();
         try {
-            GetResponse<Article> response = client.get(getRequest, Article.class);
+            GetResponse<Article> response = getWithRetry(getRequest);
             if (!response.found() || response.source() == null) {
                 log.info("ES 文章不存在: index={}, id={}, cost={}ms",
                         properties.getIndexName(), articleId, System.currentTimeMillis() - startedAt);
@@ -321,11 +322,36 @@ public class ArticleSearchService {
         search.source(s -> s.filter(f -> f.includes(sourceFields)));
     }
 
+    // 读请求幂等：连接被链路重置时（常见于复用空闲连接）换新连接重试一次；超时不重试避免翻倍等待
+    private SearchResponse<Article> searchWithRetry(SearchRequest request) throws IOException {
+        try {
+            return client.search(request, Article.class);
+        } catch (SocketTimeoutException e) {
+            throw e;
+        } catch (IOException e) {
+            log.warn("ES 检索连接异常，重试一次: index={}, message={}",
+                    properties.getIndexName(), e.getMessage());
+            return client.search(request, Article.class);
+        }
+    }
+
+    private GetResponse<Article> getWithRetry(GetRequest request) throws IOException {
+        try {
+            return client.get(request, Article.class);
+        } catch (SocketTimeoutException e) {
+            throw e;
+        } catch (IOException e) {
+            log.warn("ES 文章详情连接异常，重试一次: index={}, message={}",
+                    properties.getIndexName(), e.getMessage());
+            return client.get(request, Article.class);
+        }
+    }
+
     private SearchResponse<Article> execute(SearchRequest searchRequest, String queryName) {
         log.debug("ES {} DSL: {}", queryName, searchRequest);
         long startedAt = System.currentTimeMillis();
         try {
-            SearchResponse<Article> response = client.search(searchRequest, Article.class);
+            SearchResponse<Article> response = searchWithRetry(searchRequest);
             long total = response.hits().total() == null ? -1 : response.hits().total().value();
             log.info("ES {}完成: index={}, total={}, returned={}, took={}ms, cost={}ms",
                     queryName, properties.getIndexName(), total, response.hits().hits().size(),
