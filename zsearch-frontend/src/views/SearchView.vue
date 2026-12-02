@@ -21,6 +21,14 @@
               :value="item.value"
             />
           </el-select>
+          <el-select v-model="filters.matchMode" size="large" class="match-select">
+            <el-option
+              v-for="item in MATCH_MODE_OPTIONS"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
           <el-button type="primary" size="large" class="search-btn" @click="handleSearch">
             搜索
           </el-button>
@@ -101,43 +109,83 @@
               @keyup.enter="handleSearch"
             />
           </div>
-          <div class="advanced-item">
-            <span class="filter-label">情感</span>
-            <el-select
-              v-model="filters.emotions"
-              multiple
-              collapse-tags
-              collapse-tags-tooltip
-              clearable
-              placeholder="全部情感"
-              class="advanced-select narrow"
+          <div class="pill-row">
+            <span class="filter-label">信息属性</span>
+            <button
+              type="button"
+              class="filter-pill"
+              :class="{ active: !filters.emotions?.length }"
+              @click="filters.emotions = []"
             >
-              <el-option
-                v-for="item in EMOTION_OPTIONS"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
-            </el-select>
+              全部
+            </button>
+            <button
+              v-for="item in EMOTION_OPTIONS"
+              :key="item.value"
+              type="button"
+              class="filter-pill"
+              :class="{ active: filters.emotions?.includes(item.value) }"
+              @click="toggleSingle('emotions', item.value)"
+            >
+              {{ item.label }}
+            </button>
+          </div>
+          <div class="pill-row">
+            <span class="filter-label">内容类型</span>
+            <button
+              type="button"
+              class="filter-pill"
+              :class="{ active: !filters.contentTypes?.length }"
+              @click="filters.contentTypes = []"
+            >
+              全部
+            </button>
+            <button
+              v-for="item in CONTENT_TYPE_OPTIONS"
+              :key="item.value"
+              type="button"
+              class="filter-pill"
+              :class="{ active: filters.contentTypes?.includes(item.value) }"
+              @click="toggleSingle('contentTypes', item.value)"
+            >
+              {{ item.label }}
+            </button>
+          </div>
+          <div class="pill-row">
+            <span class="filter-label">信息类型</span>
+            <button
+              type="button"
+              class="filter-pill"
+              :class="{ active: !filters.informationTypes?.length }"
+              @click="filters.informationTypes = []"
+            >
+              全部
+            </button>
+            <button
+              v-for="item in INFORMATION_TYPE_OPTIONS"
+              :key="item.value"
+              type="button"
+              class="filter-pill"
+              :class="{ active: filters.informationTypes?.includes(item.value) }"
+              @click="toggleSingle('informationTypes', item.value)"
+            >
+              {{ item.label }}
+            </button>
           </div>
           <div class="advanced-item">
-            <span class="filter-label">风险</span>
+            <span class="filter-label">涉及地</span>
             <el-select
-              v-model="filters.riskLevels"
+              v-model="filters.addresses"
               multiple
+              filterable
+              allow-create
+              default-first-option
               collapse-tags
               collapse-tags-tooltip
               clearable
-              placeholder="全部等级"
-              class="advanced-select narrow"
-            >
-              <el-option
-                v-for="item in RISK_OPTIONS"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
-            </el-select>
+              placeholder="输入地名后回车"
+              class="advanced-select"
+            />
           </div>
         </div>
       </section>
@@ -190,8 +238,10 @@ import ArticleFeed from '../components/ArticleFeed.vue'
 import SegmentedControl from '../components/SegmentedControl.vue'
 import { searchArticles, siteCountStats } from '../api'
 import {
+  CONTENT_TYPE_OPTIONS,
   EMOTION_OPTIONS,
-  RISK_OPTIONS,
+  INFORMATION_TYPE_OPTIONS,
+  MATCH_MODE_OPTIONS,
   SEARCH_SCOPE_OPTIONS,
   SITE_CODE_BY_LABEL,
   SITE_OPTIONS,
@@ -199,9 +249,11 @@ import {
   TIME_RANGE_OPTIONS
 } from '../constants'
 import {
+  contentTypeMeta,
   downloadText,
   formatCount,
   formatDateTime,
+  informationTypeMeta,
   parseKeywordTerms,
   resolveTimeRange,
   siteLabel,
@@ -214,9 +266,12 @@ const filters = reactive({
   keywords: '',
   excludeKeywords: '',
   scope: 'FULL_TEXT',
+  matchMode: 'LOOSE',
   sources: [],
   emotions: [],
-  riskLevels: [],
+  contentTypes: [],
+  informationTypes: [],
+  addresses: [],
   sort: 'createdAt:desc'
 })
 
@@ -251,6 +306,7 @@ function buildPayload() {
   const payload = {
     monitorType: 0,
     searchScope: filters.scope,
+    matchMode: filters.matchMode,
     page: pagination.page,
     size: pagination.size,
     sortBy,
@@ -266,7 +322,9 @@ function buildPayload() {
       .filter(Boolean)
   }
   if (filters.emotions.length) payload.emotions = filters.emotions
-  if (filters.riskLevels.length) payload.riskLevels = filters.riskLevels
+  if (filters.contentTypes.length) payload.contentTypes = filters.contentTypes
+  if (filters.informationTypes.length) payload.informationTypes = filters.informationTypes
+  if (filters.addresses.length) payload.addresses = filters.addresses
   return payload
 }
 
@@ -322,15 +380,23 @@ function handleSearch() {
   fetchList()
 }
 
+function toggleSingle(key, value) {
+  const current = filters[key] || []
+  filters[key] = current.length === 1 && current[0] === value ? [] : [value]
+}
+
 function handleReset() {
   filters.timeRange = 'LAST_7_DAYS'
   filters.customRange = []
   filters.keywords = ''
   filters.excludeKeywords = ''
   filters.scope = 'FULL_TEXT'
+  filters.matchMode = 'LOOSE'
   filters.sources = []
   filters.emotions = []
-  filters.riskLevels = []
+  filters.contentTypes = []
+  filters.informationTypes = []
+  filters.addresses = []
   filters.sort = 'createdAt:desc'
   pagination.page = 1
   fetchList()
@@ -372,7 +438,9 @@ async function exportResults() {
       { label: '作者', value: 'name' },
       { label: '平台', value: (row) => siteLabel(row) },
       { label: '情感', value: 'emotion' },
-      { label: '风险等级', value: 'riskLevel' },
+      { label: '内容类型', value: (row) => contentTypeMeta(row.contentType).label },
+      { label: '信息类型', value: (row) => informationTypeMeta(row.informationType).label },
+      { label: '涉及地', value: (row) => (row.address || []).join('、') },
       { label: '发布时间', value: (row) => formatDateTime(row.createdAt) },
       { label: '点赞', value: 'likeCount' },
       { label: '评论', value: 'commentCount' },
@@ -433,6 +501,10 @@ onMounted(fetchList)
 
 .scope-select {
   width: 106px;
+}
+
+.match-select {
+  width: 118px;
 }
 
 .search-btn {
@@ -566,8 +638,36 @@ onMounted(fetchList)
   width: 190px;
 }
 
-.advanced-select.narrow {
-  width: 150px;
+.pill-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.filter-pill {
+  height: 26px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #4a5568;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.filter-pill:hover {
+  color: var(--brand);
+  background: #f2f6fd;
+}
+
+.filter-pill.active {
+  color: #2f6fed;
+  font-weight: 600;
+  background: #e8f0ff;
 }
 
 .result-card {

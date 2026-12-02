@@ -36,7 +36,7 @@ class EnrichFunctionTest {
         record.setContentHash("hash-1");
 
         ArticleIndexDocument document = EnrichFunction.buildDocument(
-                record, new EnricherChain(12), 7, "2026-11-21T00:00:00+08:00");
+                record, new EnricherChain(), 7, "2026-11-21T00:00:00+08:00");
 
         assertThat(document.getId()).isEqualTo("article-1");
         assertThat(document.getRawVersion()).isEqualTo(1710000000000L);
@@ -45,9 +45,9 @@ class EnrichFunctionTest {
         assertThat(document.getIndexedAt()).isEqualTo("2026-11-21T00:00:00+08:00");
         assertThat(document.getTextLength()).isEqualTo(article.getText().length());
         assertThat(document.getInteractionCount()).isEqualTo(36L);
-        assertThat(document.getSummary()).isEqualTo(article.getText().substring(0, 12));
         assertThat(document.getEmotion()).isEqualTo("负面");
-        assertThat(document.getRiskLevel()).isEqualTo("重点关注");
+        assertThat(document.getContentType()).isEqualTo(2);
+        assertThat(document.getInformationType()).isEqualTo(1);
         assertThat(document.getImageList()).containsExactly("https://img/1.jpg");
     }
 }

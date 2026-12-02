@@ -20,7 +20,7 @@ public class EmotionEnricher implements ArticleEnricher {
         if (TextSupport.hasText(target.getEmotion())) {
             return;
         }
-        String content = TextSupport.contentOf(source.getTitle(), source.getText());
+        String content = TextSupport.contentOf(target.getTitle(), target.getText());
         if (content.isEmpty()) {
             return;
         }

@@ -13,5 +13,6 @@ public class ArticleStatsResponse {
     private long took;
     private List<TermBucket> sources;
     private List<TermBucket> emotions;
-    private List<TermBucket> riskLevels;
+    private List<TermBucket> contentTypes;
+    private List<TermBucket> informationTypes;
 }

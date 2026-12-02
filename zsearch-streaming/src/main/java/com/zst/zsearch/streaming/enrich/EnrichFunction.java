@@ -3,42 +3,38 @@ package com.zst.zsearch.streaming.enrich;
 import com.zst.zsearch.common.enrich.EnricherChain;
 import com.zst.zsearch.common.model.ArticleIndexDocument;
 import com.zst.zsearch.streaming.model.IngestRecord;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.metrics.Counter;
 import org.apache.flink.streaming.api.functions.ProcessFunction;
 import org.apache.flink.util.Collector;
 import org.apache.flink.util.OutputTag;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 
+@Slf4j
 public class EnrichFunction extends ProcessFunction<IngestRecord, IngestRecord> {
-
-    private static final Logger log = LoggerFactory.getLogger(EnrichFunction.class);
 
     public static final String ENRICH_ERROR = "ENRICH_ERROR";
 
     public static final OutputTag<IngestRecord> DLQ_TAG =
             new OutputTag<>("enrich-dlq", TypeInformation.of(IngestRecord.class));
 
-    private final int summaryLength;
     private final int pipelineVersion;
 
     private transient EnricherChain chain;
     private transient Counter enrichedCounter;
     private transient Counter failedCounter;
 
-    public EnrichFunction(int summaryLength, int pipelineVersion) {
-        this.summaryLength = summaryLength;
+    public EnrichFunction(int pipelineVersion) {
         this.pipelineVersion = pipelineVersion;
     }
 
     @Override
     public void open(Configuration parameters) {
-        chain = new EnricherChain(summaryLength);
+        chain = new EnricherChain();
         enrichedCounter = getRuntimeContext().getMetricGroup().counter("recordsEnriched");
         failedCounter = getRuntimeContext().getMetricGroup().counter("recordsEnrichFailed");
     }
@@ -52,8 +48,9 @@ public class EnrichFunction extends ProcessFunction<IngestRecord, IngestRecord> 
             record.setErrorType(null);
             record.setErrorMessage(null);
             enrichedCounter.inc();
-            log.debug("富化完成, articleId={}, textLength={}, emotion={}, riskLevel={}",
-                    record.getArticleId(), document.getTextLength(), document.getEmotion(), document.getRiskLevel());
+            log.debug("富化完成, articleId={}, textLength={}, emotion={}, contentType={}, informationType={}",
+                    record.getArticleId(), document.getTextLength(), document.getEmotion(),
+                    document.getContentType(), document.getInformationType());
             out.collect(record);
         } catch (RuntimeException e) {
             failedCounter.inc();

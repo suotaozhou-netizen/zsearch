@@ -52,16 +52,11 @@
           :show-sources="false"
           @search="handleSearch"
           @reset="handleReset"
-          @change="handleFilterChange"
         />
 
         <div class="workbench-body">
           <template v-if="activeTab === 'list'">
             <div class="list-wrap">
-              <div v-if="dirty" class="dirty-bar">
-                <el-icon><InfoFilled /></el-icon>
-                筛选条件已调整，点击「查询」后刷新结果
-              </div>
               <div v-if="accountMode && scanInfo" class="scan-note">
                 <el-icon><Aim /></el-icon>
                 <span>
@@ -243,7 +238,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Aim, InfoFilled } from '@element-plus/icons-vue'
+import { Aim } from '@element-plus/icons-vue'
 import MonitorSidebar from '../components/MonitorSidebar.vue'
 import UnitHeader from '../components/UnitHeader.vue'
 import UnitFilterBar from '../components/UnitFilterBar.vue'
@@ -282,7 +277,6 @@ const localRows = ref([])
 const scanInfo = ref(null)
 const total = ref(0)
 const loading = ref(false)
-const dirty = ref(false)
 const refreshKey = ref(0)
 const pagination = reactive({ page: 1, size: 50 })
 
@@ -293,7 +287,9 @@ const filters = reactive({
   excludeKeyword: '',
   sources: [],
   emotions: [],
-  riskLevels: [],
+  contentTypes: [],
+  informationTypes: [],
+  addresses: [],
   sort: 'createdAt:desc'
 })
 
@@ -304,7 +300,9 @@ const applied = reactive({
   excludeKeyword: '',
   sources: [],
   emotions: [],
-  riskLevels: [],
+  contentTypes: [],
+  informationTypes: [],
+  addresses: [],
   sort: 'createdAt:desc'
 })
 
@@ -384,7 +382,9 @@ function snapshotApplied() {
   applied.keyword = filters.keyword
   applied.excludeKeyword = filters.excludeKeyword
   applied.emotions = [...filters.emotions]
-  applied.riskLevels = [...filters.riskLevels]
+  applied.contentTypes = [...filters.contentTypes]
+  applied.informationTypes = [...filters.informationTypes]
+  applied.addresses = [...filters.addresses]
   applied.sort = filters.sort
 }
 
@@ -395,7 +395,9 @@ function resetFilters() {
   filters.excludeKeyword = ''
   filters.sources = []
   filters.emotions = []
-  filters.riskLevels = []
+  filters.contentTypes = []
+  filters.informationTypes = []
+  filters.addresses = []
   filters.sort = 'createdAt:desc'
 }
 
@@ -441,7 +443,6 @@ async function fetchList() {
       articles.value = data?.articleList || []
       total.value = Number(data?.total || 0)
     }
-    dirty.value = false
   } catch (error) {
     articles.value = []
     localRows.value = []
@@ -463,10 +464,6 @@ function handleSearch() {
 function handleReset() {
   resetFilters()
   handleSearch()
-}
-
-function handleFilterChange() {
-  dirty.value = true
 }
 
 function selectUnit(item) {
@@ -714,7 +711,6 @@ onMounted(loadTree)
   box-shadow: var(--shadow-sm);
 }
 
-.dirty-bar,
 .scan-note {
   display: flex;
   align-items: center;
@@ -723,12 +719,6 @@ onMounted(loadTree)
   margin-bottom: 10px;
   font-size: 11.5px;
   border-radius: 8px;
-}
-
-.dirty-bar {
-  color: #8a5a12;
-  background: #fff8e8;
-  border: 1px solid #f5e2b4;
 }
 
 .scan-note {

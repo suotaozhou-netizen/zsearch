@@ -41,7 +41,8 @@ public class ArticleStatsService {
 
     private static final String AGG_SOURCES = "by_source";
     private static final String AGG_EMOTIONS = "by_emotion";
-    private static final String AGG_RISK_LEVELS = "by_risk_level";
+    private static final String AGG_CONTENT_TYPES = "by_content_type";
+    private static final String AGG_INFORMATION_TYPES = "by_information_type";
     private static final String AGG_FIELD = "by_field";
     private static final String AGG_SITE_COUNTS = "by_site";
     private static final String AGG_AUTHORS = "by_author";
@@ -76,14 +77,17 @@ public class ArticleStatsService {
     private record TimeFieldSpec(String apiName, String esField) {
     }
 
-    private static final String SUPPORTED_FIELDS = "name, source, siteId, userId, emotion, riskLevel";
+    private static final String SUPPORTED_FIELDS =
+            "name, source, siteId, userId, emotion, contentType, informationType, address";
     private static final Map<String, FieldSpec> FIELD_SPECS = Map.of(
             "name", new FieldSpec("name", "name"),
             "source", new FieldSpec("source", "source"),
             "siteid", new FieldSpec("siteId", "siteId"),
             "userid", new FieldSpec("userId", "userId"),
             "emotion", new FieldSpec("emotion", "emotion"),
-            "risklevel", new FieldSpec("riskLevel", "risk_level")
+            "contenttype", new FieldSpec("contentType", "content_type"),
+            "informationtype", new FieldSpec("informationType", "information_type"),
+            "address", new FieldSpec("address", "address")
     );
 
     private record FieldSpec(String apiName, String esField) {
@@ -111,7 +115,8 @@ public class ArticleStatsService {
                 .trackTotalHits(t -> t.enabled(true))
                 .aggregations(AGG_SOURCES, a -> a.terms(t -> t.field("source").size(topSize)))
                 .aggregations(AGG_EMOTIONS, a -> a.terms(t -> t.field("emotion").size(topSize)))
-                .aggregations(AGG_RISK_LEVELS, a -> a.terms(t -> t.field("risk_level").size(topSize)))
+                .aggregations(AGG_CONTENT_TYPES, a -> a.terms(t -> t.field("content_type").size(topSize)))
+                .aggregations(AGG_INFORMATION_TYPES, a -> a.terms(t -> t.field("information_type").size(topSize)))
                 .build();
 
         return toResponse(execute(search, "stats/overview"));
@@ -395,7 +400,8 @@ public class ArticleStatsService {
         result.setTook(response.took());
         result.setSources(readBuckets(response.aggregations().get(AGG_SOURCES)));
         result.setEmotions(readBuckets(response.aggregations().get(AGG_EMOTIONS)));
-        result.setRiskLevels(readBuckets(response.aggregations().get(AGG_RISK_LEVELS)));
+        result.setContentTypes(readBuckets(response.aggregations().get(AGG_CONTENT_TYPES)));
+        result.setInformationTypes(readBuckets(response.aggregations().get(AGG_INFORMATION_TYPES)));
         return result;
     }
 
@@ -404,8 +410,27 @@ public class ArticleStatsService {
             return List.of();
         }
         return aggregate.sterms().buckets().array().stream()
-                .map(bucket -> new TermBucket(bucket.key().stringValue(), bucket.docCount()))
+                .map(bucket -> new TermBucket(bucketKey(bucket.key()), bucket.docCount()))
                 .toList();
+    }
+
+    private String bucketKey(co.elastic.clients.elasticsearch._types.FieldValue key) {
+        if (key == null) {
+            return "";
+        }
+        if (key.isString()) {
+            return key.stringValue();
+        }
+        if (key.isLong()) {
+            return String.valueOf(key.longValue());
+        }
+        if (key.isDouble()) {
+            return String.valueOf(key.doubleValue());
+        }
+        if (key.isBoolean()) {
+            return String.valueOf(key.booleanValue());
+        }
+        return key.toString();
     }
 
     private int resolveTopSize(Integer topSize) {

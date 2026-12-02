@@ -13,5 +13,6 @@ public class ArticleOverviewStatsVo {
     private long took;
     private List<ArticleTermCountVo> sources;
     private List<ArticleTermCountVo> emotions;
-    private List<ArticleTermCountVo> riskLevels;
+    private List<ArticleTermCountVo> contentTypes;
+    private List<ArticleTermCountVo> informationTypes;
 }

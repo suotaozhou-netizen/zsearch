@@ -27,6 +27,13 @@
             <artifactId>jackson-annotations</artifactId>
         </dependency>
 
+        <!-- 地名提取；optional 避免传递到不需要 NLP 的服务端模块 -->
+        <dependency>
+            <groupId>com.hankcs</groupId>
+            <artifactId>hanlp</artifactId>
+            <optional>true</optional>
+        </dependency>
+
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

@@ -16,7 +16,6 @@ public class ArticleVoConverter {
         vo.setId(article.getId());
         vo.setTitle(article.getTitle());
         vo.setText(article.getText());
-        vo.setSummary(article.getSummary());
         vo.setName(article.getName());
         vo.setSource(article.getSource());
         vo.setUrl(article.getUrl());
@@ -29,7 +28,9 @@ public class ArticleVoConverter {
         vo.setCreatedAt(article.getCreatedAt());
         vo.setCrawlerTime(article.getCrawlerTime());
         vo.setEmotion(article.getEmotion());
-        vo.setRiskLevel(article.getRiskLevel());
+        vo.setContentType(article.getContentType());
+        vo.setInformationType(article.getInformationType());
+        vo.setAddress(article.getAddress());
         vo.setOcr(article.getOcr());
         vo.setAsr(article.getAsr());
         vo.setRepostCount(article.getRepostCount());

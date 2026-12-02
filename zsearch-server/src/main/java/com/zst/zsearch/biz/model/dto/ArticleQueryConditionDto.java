@@ -27,6 +27,8 @@ public class ArticleQueryConditionDto {
 
     private String searchScope;
 
+    private String matchMode;
+
     private String startTime;
 
     private String endTime;
@@ -37,5 +39,9 @@ public class ArticleQueryConditionDto {
 
     private List<String> emotions;
 
-    private List<String> riskLevels;
+    private List<Integer> contentTypes;
+
+    private List<Integer> informationTypes;
+
+    private List<String> addresses;
 }

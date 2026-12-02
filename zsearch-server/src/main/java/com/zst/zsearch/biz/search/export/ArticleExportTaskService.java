@@ -2,10 +2,12 @@ package com.zst.zsearch.biz.search.export;
 
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.zst.zsearch.auth.security.AuthUtils;
 import com.zst.zsearch.auth.security.LoginUser;
 import com.zst.zsearch.biz.mapper.ExportTaskMapper;
 import com.zst.zsearch.biz.model.entity.ExportTask;
+import com.zst.zsearch.common.PageVo;
 import com.zst.zsearch.es.dto.ArticleSearchRequest;
 import com.zst.zsearch.es.service.ArticleSearchService;
 import com.zst.zsearch.es.support.EsQueryLogSupport;
@@ -28,7 +30,6 @@ import java.util.List;
 @Service
 public class ArticleExportTaskService {
 
-    private static final int LIST_LIMIT = 50;
     private static final DateTimeFormatter TASK_NAME_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
     private final ExportTaskMapper exportTaskMapper;
@@ -92,14 +93,18 @@ public class ArticleExportTaskService {
         return ExportTaskVo.from(requireTask(id));
     }
 
-    public List<ExportTaskVo> list(String taskName, Integer monitorType) {
-        String keyword = taskName == null ? null : taskName.trim();
-        List<ExportTask> tasks = exportTaskMapper.selectList(new LambdaQueryWrapper<ExportTask>()
-                .like(StringUtils.hasText(keyword), ExportTask::getTaskName, keyword)
-                .eq(monitorType != null, ExportTask::getMonitorType, monitorType)
-                .orderByDesc(ExportTask::getId)
-                .last("LIMIT " + LIST_LIMIT));
-        return tasks.stream().map(ExportTaskVo::from).toList();
+    public PageVo<ExportTaskVo> list(ArticleExportQueryDto query) {
+        int pageNo = query.getPageNo() == null ? 1 : query.getPageNo();
+        int pageSize = query.getPageSize() == null ? 10 : query.getPageSize();
+        String keyword = query.getKeywords() == null ? null : query.getKeywords().trim();
+
+        Page<ExportTask> result = exportTaskMapper.selectPage(new Page<>(pageNo, pageSize),
+                new LambdaQueryWrapper<ExportTask>()
+                        .like(StringUtils.hasText(keyword), ExportTask::getTaskName, keyword)
+                        .eq(query.getMonitorType() != null, ExportTask::getMonitorType, query.getMonitorType())
+                        .orderByDesc(ExportTask::getId));
+        return PageVo.of(pageNo, pageSize, result.getTotal(),
+                result.getRecords().stream().map(ExportTaskVo::from).toList());
     }
 
     public void download(Long id, HttpServletResponse response) throws IOException {

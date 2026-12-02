@@ -18,8 +18,6 @@ public class Article {
     private String title;
     //正文
     private String text;
-    //AI摘要 后续由AI生成
-    private String summary;
     //用户名
     private String name;
     //信息来源
@@ -49,8 +47,12 @@ public class Article {
     private String crawlerTime;
     //情感类型 后续由AI生成
     private String emotion;
-    //风险等级 后续由AI生成
-    private String riskLevel;
+    //内容类型 1=文本 2=图文 3=视频
+    private Integer contentType;
+    //信息类型 1=原创 2=转发 3=评论
+    private Integer informationType;
+    //内容涉及地
+    private List<String> address;
     //视频ocr 后续由AI生成
     private String ocr;
     //asr    后续由AI生成

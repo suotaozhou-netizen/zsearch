@@ -1,5 +1,7 @@
 package com.zst.zsearch.biz.search.export;
 
+import com.zst.zsearch.common.enums.ContentType;
+import com.zst.zsearch.common.enums.InformationType;
 import com.zst.zsearch.es.dto.Article;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
@@ -27,7 +29,9 @@ public enum ExportColumn {
     VIDEO_LIST("videoList", "原文视频", "videoList", 50, ExportColumn::videoLinks),
     CREATED_AT("createdAt", "发布时间", "created_at", 22, Article::getCreatedAt),
     EMOTION("emotion", "情感类型", "emotion", 12, Article::getEmotion),
-    RISK_LEVEL("riskLevel", "风险等级", "risk_level", 12, Article::getRiskLevel),
+    CONTENT_TYPE("contentType", "内容类型", "content_type", 12, ExportColumn::contentTypeLabel),
+    INFORMATION_TYPE("informationType", "信息类型", "information_type", 12, ExportColumn::informationTypeLabel),
+    ADDRESS("address", "内容涉及地", "address", 30, ExportColumn::addressText),
     OCR("ocr", "OCR", "ocr", 50, Article::getOcr),
     ASR("asr", "ASR", "asr", 50, Article::getAsr),
     REPOST_COUNT("repostCount", "转发数", "repost_count", 12, Article::getRepostCount),
@@ -124,6 +128,20 @@ public enum ExportColumn {
 
     private static String videoLinks(Article article) {
         return joinLinks(article.getVideoList());
+    }
+
+    private static String contentTypeLabel(Article article) {
+        ContentType type = ContentType.fromCodeOrNull(article.getContentType());
+        return type == null ? null : type.getLabel();
+    }
+
+    private static String informationTypeLabel(Article article) {
+        InformationType type = InformationType.fromCodeOrNull(article.getInformationType());
+        return type == null ? null : type.getLabel();
+    }
+
+    private static String addressText(Article article) {
+        return joinLinks(article.getAddress());
     }
 
     private static String joinLinks(List<String> links) {

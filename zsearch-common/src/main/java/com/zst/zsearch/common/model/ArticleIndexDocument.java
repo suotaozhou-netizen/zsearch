@@ -19,7 +19,6 @@ public class ArticleIndexDocument {
     private String id;
     private String title;
     private String text;
-    private String summary;
     private String name;
     private String source;
     private String url;
@@ -37,7 +36,9 @@ public class ArticleIndexDocument {
     private String createdAt;
     private String crawlerTime;
     private String emotion;
-    private String riskLevel;
+    private Integer contentType;
+    private Integer informationType;
+    private List<String> address;
     private String ocr;
     private String asr;
     private Integer textLength;
@@ -47,6 +48,9 @@ public class ArticleIndexDocument {
     private Long followerCount;
     private Long collectCount;
     private Long interactionCount;
+
+    /** 命中的打标方案 id 列表（ES setting_tags / keyword） */
+    private List<String> settingTags;
 
     private Long rawVersion;
     private Integer pipelineVersion;

@@ -6,22 +6,20 @@ import com.zst.zsearch.common.contract.SchemaVersion;
 import com.zst.zsearch.common.id.ArticleIdGenerator;
 import com.zst.zsearch.common.model.IngestEnvelope;
 import com.zst.zsearch.streaming.model.IngestRecord;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.metrics.Counter;
 import org.apache.flink.streaming.api.functions.ProcessFunction;
 import org.apache.flink.util.Collector;
 import org.apache.flink.util.OutputTag;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * 采集端原生事件 {eventId,platform,dataType,crawledAt,payload} 到 IngestEnvelope 的适配层。
  * 无法识别为采集事件的消息原样交给校验器，保持既有信封契约可用。
  */
+@Slf4j
 public class CollectorEventAdapter extends ProcessFunction<IngestRecord, IngestRecord> {
-
-    private static final Logger log = LoggerFactory.getLogger(CollectorEventAdapter.class);
 
     public static final OutputTag<IngestRecord> DLQ_TAG =
             new OutputTag<>("adapter-dlq", TypeInformation.of(IngestRecord.class));

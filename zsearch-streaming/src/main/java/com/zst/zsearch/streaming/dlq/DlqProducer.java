@@ -2,12 +2,11 @@ package com.zst.zsearch.streaming.dlq;
 
 import com.alibaba.fastjson2.JSONObject;
 import com.zst.zsearch.streaming.model.IngestRecord;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.StringSerializer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
@@ -19,9 +18,9 @@ import java.util.concurrent.TimeUnit;
  * DLQ 生产器：同步发送，失败只记日志不阻塞主链路。
  * 消息体包含原始 payload 与来源定位，headers 便于按错误类型筛选。
  */
+@Slf4j
 public class DlqProducer implements AutoCloseable {
 
-    private static final Logger log = LoggerFactory.getLogger(DlqProducer.class);
     private static final int MAX_ERROR_MESSAGE_LENGTH = 500;
 
     private final DlqConfig config;

@@ -1,0 +1,22 @@
+{
+  "jobId": "job-article-001",
+  "reportType": 1,
+  "data": [
+    {
+      "title": "某小区电梯故障引发居民投诉",
+      "text": "11月28日，有网民发帖反映某小区多部电梯频繁故障，居民多次向物业反映未获有效处理，部分住户被迫步行上下楼。帖文附有电梯停运照片，引发同小区住户跟评讨论。",
+      "name": "城市观察",
+      "source": "微博",
+      "url": "https://example.com/a/1001",
+      "siteId": "4",
+      "createdAt": "2026-11-28 09:30:00",
+      "ocr": "",
+      "asr": "",
+      "repostCount": 12,
+      "commentCount": 34,
+      "likeCount": 56,
+      "collectCount": 7,
+      "followerCount": 12000
+    }
+  ]
+}

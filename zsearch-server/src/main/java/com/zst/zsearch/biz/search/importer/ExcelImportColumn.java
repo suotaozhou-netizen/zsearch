@@ -11,7 +11,6 @@ public enum ExcelImportColumn {
 
     TITLE("标题", "title"),
     TEXT("正文", "text"),
-    SUMMARY("摘要", "summary"),
     NAME("账号昵称", "用户名", "name"),
     USER_ID("账号ID", "用户ID", "userId"),
     HOME_URL("账号主页链接", "主页链接", "homeUrl"),
@@ -20,7 +19,9 @@ public enum ExcelImportColumn {
     CREATED_AT("发布时间", "createdAt", "created_at"),
     CRAWLER_TIME("采集时间", "crawlerTime", "crawler_time"),
     EMOTION("信息属性", "情感类型", "emotion"),
-    RISK_LEVEL("风险等级", "riskLevel", "risk_level"),
+    CONTENT_TYPE("内容类型", "contentType", "content_type"),
+    INFORMATION_TYPE("信息类型", "informationType", "information_type"),
+    ADDRESS("内容涉及地", "涉及地", "address"),
     OCR("OCR", "ocr"),
     ASR("ASR", "asr"),
     REPOST("转发数", "repostCount", "repost_count"),

@@ -2,6 +2,7 @@ package com.zst.zsearch.common.enrich;
 
 import com.zst.zsearch.common.model.ArticleIndexDocument;
 import com.zst.zsearch.common.model.RawArticle;
+import com.zst.zsearch.common.text.TextNormalizer;
 
 import java.util.List;
 
@@ -11,34 +12,31 @@ import java.util.List;
  */
 public final class EnricherChain {
 
-    public static final int DEFAULT_SUMMARY_LENGTH = 120;
-
     private final List<ArticleEnricher> enrichers;
 
-    public EnricherChain(int summaryLength) {
-        this(defaults(summaryLength));
+    public EnricherChain() {
+        this(defaults());
     }
 
     public EnricherChain(List<ArticleEnricher> enrichers) {
         this.enrichers = List.copyOf(enrichers);
     }
 
-    public static List<ArticleEnricher> defaults(int summaryLength) {
+    public static List<ArticleEnricher> defaults() {
         return List.of(
                 new TextLengthEnricher(),
                 new InteractionCountEnricher(),
-                new SummaryEnricher(summaryLength),
-                new EmotionEnricher(),
-                new RiskLevelEnricher());
+                new ClassificationEnricher(),
+                new AddressEnricher(),
+                new EmotionEnricher());
     }
 
     public ArticleIndexDocument assemble(String articleId, RawArticle raw) {
         ArticleIndexDocument document = new ArticleIndexDocument();
         document.setId(articleId);
-        document.setTitle(raw.getTitle());
-        document.setText(raw.getText());
-        document.setSummary(raw.getSummary());
-        document.setName(raw.getName());
+        document.setTitle(TextNormalizer.toSimplified(raw.getTitle()));
+        document.setText(TextNormalizer.toSimplified(raw.getText()));
+        document.setName(TextNormalizer.toSimplified(raw.getName()));
         document.setSource(raw.getSource());
         document.setUrl(raw.getUrl());
         document.setHomeUrl(raw.getHomeUrl());
@@ -46,9 +44,11 @@ public final class EnricherChain {
         document.setCreatedAt(raw.getCreatedAt());
         document.setCrawlerTime(raw.getCrawlerTime());
         document.setEmotion(raw.getEmotion());
-        document.setRiskLevel(raw.getRiskLevel());
-        document.setOcr(raw.getOcr());
-        document.setAsr(raw.getAsr());
+        document.setContentType(raw.getContentType());
+        document.setInformationType(raw.getInformationType());
+        document.setAddress(raw.getAddress());
+        document.setOcr(TextNormalizer.toSimplified(raw.getOcr()));
+        document.setAsr(TextNormalizer.toSimplified(raw.getAsr()));
         document.setRepostCount(raw.getRepostCount());
         document.setCommentCount(raw.getCommentCount());
         document.setLikeCount(raw.getLikeCount());

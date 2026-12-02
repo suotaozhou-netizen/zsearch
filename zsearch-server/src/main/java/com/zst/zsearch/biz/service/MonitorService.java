@@ -12,7 +12,10 @@ import com.zst.zsearch.biz.model.entity.MonitorSetting;
 import com.zst.zsearch.biz.model.vo.MonitorGroupTreeVo;
 import com.zst.zsearch.biz.model.vo.MonitorGroupVo;
 import com.zst.zsearch.biz.model.vo.MonitorSettingVo;
-import com.zst.zsearch.util.SearchExpressionParser;
+import com.zst.zsearch.common.tagging.TaggingTerms;
+import com.zst.zsearch.config.MonitorSettingSnapshotPublisher;
+import com.zst.zsearch.common.search.KeywordSingleCharPolicy;
+import com.zst.zsearch.common.search.SearchExpressionParser;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,13 +35,21 @@ public class MonitorService {
     private static final int STATUS_NORMAL = 0;
     private static final int STATUS_DELETED = 1;
 
+    private static final int DEFAULT_BACKFILL_DAYS = 7;
+
     private final MonitorGroupMapper monitorGroupMapper;
     private final MonitorSettingMapper monitorSettingMapper;
+    private final MonitorSettingSnapshotPublisher snapshotPublisher;
+    private final TagBackfillService tagBackfillService;
 
     public MonitorService(MonitorGroupMapper monitorGroupMapper,
-                          MonitorSettingMapper monitorSettingMapper) {
+                          MonitorSettingMapper monitorSettingMapper,
+                          MonitorSettingSnapshotPublisher snapshotPublisher,
+                          TagBackfillService tagBackfillService) {
         this.monitorGroupMapper = monitorGroupMapper;
         this.monitorSettingMapper = monitorSettingMapper;
+        this.snapshotPublisher = snapshotPublisher;
+        this.tagBackfillService = tagBackfillService;
     }
 
     @Transactional
@@ -84,6 +95,8 @@ public class MonitorService {
         setting.setStatus(STATUS_DELETED);
         setting.setUpdateTime(LocalDateTime.now());
         monitorSettingMapper.updateById(setting);
+        snapshotPublisher.publish(setting);
+        tagBackfillService.cancelPending(id);
     }
 
     public List<MonitorGroupTreeVo> tree() {
@@ -142,7 +155,8 @@ public class MonitorService {
         String name = request.getName().trim();
         String keywords = request.getKeywords().trim();
         String excludeKeywords = trimToNull(request.getExcludeKeywords());
-        validateKeywords(keywords, excludeKeywords);
+        int queryMode = queryModeOrDefault(request.getQueryMode());
+        validateKeywords(keywords, excludeKeywords, queryMode);
         ensureSettingNameUnique(request.getGroupId(), name, null);
 
         LocalDateTime now = LocalDateTime.now();
@@ -151,6 +165,8 @@ public class MonitorService {
         setting.setName(name);
         setting.setKeywords(keywords);
         setting.setExcludeKeywords(excludeKeywords);
+        setting.setQueryMode(queryMode);
+        setting.setMaxBackfillDays(backfillDaysOrDefault(request.getMaxBackfillDays()));
         setting.setStatus(STATUS_NORMAL);
         setting.setCreateTime(now);
         setting.setUpdateTime(now);
@@ -160,6 +176,7 @@ public class MonitorService {
             setting.setCreateUserName(currentUser.username());
         }
         monitorSettingMapper.insert(setting);
+        afterSettingSaved(setting);
         return toSettingVo(setting);
     }
 
@@ -169,19 +186,36 @@ public class MonitorService {
         String name = request.getName().trim();
         String keywords = request.getKeywords().trim();
         String excludeKeywords = trimToNull(request.getExcludeKeywords());
-        validateKeywords(keywords, excludeKeywords);
+        int queryMode = queryModeOrDefault(request.getQueryMode());
+        validateKeywords(keywords, excludeKeywords, queryMode);
         ensureSettingNameUnique(request.getGroupId(), name, id);
 
         setting.setGroupId(request.getGroupId());
         setting.setName(name);
         setting.setKeywords(keywords);
         setting.setExcludeKeywords(excludeKeywords);
+        setting.setQueryMode(queryMode);
+        setting.setMaxBackfillDays(backfillDaysOrDefault(request.getMaxBackfillDays()));
         setting.setUpdateTime(LocalDateTime.now());
         monitorSettingMapper.updateById(setting);
+        afterSettingSaved(setting);
         return toSettingVo(setting);
     }
 
-    private void validateKeywords(String keywords, String excludeKeywords) {
+    private void afterSettingSaved(MonitorSetting setting) {
+        snapshotPublisher.publish(setting);
+        tagBackfillService.enqueue(setting);
+    }
+
+    private int queryModeOrDefault(Integer queryMode) {
+        return queryMode == null ? 0 : queryMode;
+    }
+
+    private int backfillDaysOrDefault(Integer days) {
+        return days == null ? DEFAULT_BACKFILL_DAYS : days;
+    }
+
+    private void validateKeywords(String keywords, String excludeKeywords, int queryMode) {
         if (!StringUtils.hasText(keywords) && StringUtils.hasText(excludeKeywords)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "排除关键词必须与关键词一起使用");
         }
@@ -189,13 +223,31 @@ public class MonitorService {
         if (StringUtils.hasText(excludeKeywords)) {
             parseKeywords(excludeKeywords, "排除关键词");
         }
+        if (queryMode == 1) {
+            validateTaggingTerms(keywords, "关键词");
+            validateTaggingTerms(excludeKeywords, "排除关键词");
+        }
+    }
+
+    private void validateTaggingTerms(String expression, String label) {
+        try {
+            TaggingTerms.parse(expression);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + e.getMessage(), e);
+        }
     }
 
     private void parseKeywords(String keywords, String label) {
+        SearchExpressionParser.Node node;
         try {
-            SearchExpressionParser.parse(keywords);
+            node = SearchExpressionParser.parse(keywords);
         } catch (SearchExpressionParser.ParseException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + e.getMessage(), e);
+        }
+        try {
+            KeywordSingleCharPolicy.validate(node);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + "：" + e.getMessage(), e);
         }
     }
 
@@ -271,6 +323,8 @@ public class MonitorService {
         response.setName(setting.getName());
         response.setKeywords(setting.getKeywords());
         response.setExcludeKeywords(setting.getExcludeKeywords());
+        response.setQueryMode(setting.getQueryMode());
+        response.setMaxBackfillDays(setting.getMaxBackfillDays());
         response.setStatus(setting.getStatus());
         response.setCreateUserId(setting.getCreateUserId());
         response.setCreateUserName(setting.getCreateUserName());

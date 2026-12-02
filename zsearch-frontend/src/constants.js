@@ -24,6 +24,7 @@ export const SITE_CODE_BY_LABEL = Object.fromEntries(
 export const EMOTION_OPTIONS = [
   { value: '正面', label: '正面', type: 'success', color: '#12a56a' },
   { value: '中性', label: '中性', type: 'info', color: '#8a97ab' },
+  { value: '敏感', label: '敏感', type: 'warning', color: '#d97706' },
   { value: '负面', label: '负面', type: 'danger', color: '#e5484d' }
 ]
 
@@ -31,13 +32,24 @@ export const EMOTION_BY_VALUE = Object.fromEntries(
   EMOTION_OPTIONS.map((item) => [item.value, item])
 )
 
-export const RISK_OPTIONS = [
-  { value: '重点关注', label: '重点关注', type: 'danger', color: '#e5484d' },
-  { value: '关注风险', label: '关注风险', type: 'warning', color: '#d97706' }
+export const CONTENT_TYPE_OPTIONS = [
+  { value: 1, label: '文本', type: 'info', color: '#8a97ab' },
+  { value: 2, label: '图文', type: 'primary', color: '#2f6fed' },
+  { value: 3, label: '视频', type: 'warning', color: '#d97706' }
 ]
 
-export const RISK_BY_VALUE = Object.fromEntries(
-  RISK_OPTIONS.map((item) => [item.value, item])
+export const CONTENT_TYPE_BY_VALUE = Object.fromEntries(
+  CONTENT_TYPE_OPTIONS.map((item) => [String(item.value), item])
+)
+
+export const INFORMATION_TYPE_OPTIONS = [
+  { value: 1, label: '原创', type: 'success', color: '#12a56a' },
+  { value: 2, label: '转发', type: 'primary', color: '#2f6fed' },
+  { value: 3, label: '评论', type: 'info', color: '#8a97ab' }
+]
+
+export const INFORMATION_TYPE_BY_VALUE = Object.fromEntries(
+  INFORMATION_TYPE_OPTIONS.map((item) => [String(item.value), item])
 )
 
 export const TIME_RANGE_OPTIONS = [
@@ -63,8 +75,16 @@ export const SORT_OPTIONS = [
 export const SEARCH_SCOPE_OPTIONS = [
   { value: 'FULL_TEXT', label: '全文' },
   { value: 'TITLE', label: '标题' },
+  { value: 'TEXT', label: '正文' },
+  { value: 'OCR', label: 'OCR' },
+  { value: 'ASR', label: 'ASR' },
   { value: 'NAME', label: '作者' },
   { value: 'SOURCE', label: '来源' }
+]
+
+export const MATCH_MODE_OPTIONS = [
+  { value: 'LOOSE', label: '宽松匹配' },
+  { value: 'PRECISE', label: '精确匹配' }
 ]
 
 export const MONITOR_TYPE = {

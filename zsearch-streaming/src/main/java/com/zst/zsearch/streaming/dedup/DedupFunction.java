@@ -1,6 +1,7 @@
 package com.zst.zsearch.streaming.dedup;
 
 import com.zst.zsearch.streaming.model.IngestRecord;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.flink.api.common.state.StateTtlConfig;
 import org.apache.flink.api.common.state.ValueState;
 import org.apache.flink.api.common.state.ValueStateDescriptor;
@@ -8,8 +9,6 @@ import org.apache.flink.configuration.Configuration;
 import org.apache.flink.metrics.Counter;
 import org.apache.flink.streaming.api.functions.KeyedProcessFunction;
 import org.apache.flink.util.Collector;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 
@@ -17,9 +16,8 @@ import java.time.Duration;
  * 按 articleId 去重：状态编码为 "contentHash|lastSeenRawVersion"。
  * 去重只是省写入的优化；正确性下线由 ES 外部版本号保证。
  */
+@Slf4j
 public class DedupFunction extends KeyedProcessFunction<String, IngestRecord, IngestRecord> {
-
-    private static final Logger log = LoggerFactory.getLogger(DedupFunction.class);
 
     public enum Decision {
         PASS,

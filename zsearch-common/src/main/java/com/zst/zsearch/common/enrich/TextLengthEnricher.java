@@ -7,6 +7,7 @@ public class TextLengthEnricher implements ArticleEnricher {
 
     @Override
     public void enrich(RawArticle source, ArticleIndexDocument target) {
-        target.setTextLength(TextSupport.hasText(source.getText()) ? source.getText().length() : 0);
+        String text = target.getText();
+        target.setTextLength(TextSupport.hasText(text) ? text.length() : 0);
     }
 }

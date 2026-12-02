@@ -65,10 +65,10 @@ class ContentFingerprintTest {
     @Test
     void normalizesNullAndBlankStrings() {
         RawArticle withNull = sample();
-        withNull.setSummary(null);
+        withNull.setName(null);
 
         RawArticle withBlank = sample();
-        withBlank.setSummary("   ");
+        withBlank.setName("   ");
 
         assertThat(ContentFingerprint.of(withNull)).isEqualTo(ContentFingerprint.of(withBlank));
     }

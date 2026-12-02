@@ -179,7 +179,7 @@ const MONITOR_TYPES = [
   { value: 2, label: '定向监测' }
 ]
 
-const DEFAULT_FIELDS = ['title', 'name', 'source', 'url', 'createdAt', 'emotion', 'riskLevel']
+const DEFAULT_FIELDS = ['title', 'name', 'source', 'url', 'createdAt', 'emotion', 'contentType', 'informationType', 'address']
 
 const STATUS_META = {
   0: { text: '待处理', type: 'info' },
@@ -314,12 +314,13 @@ async function handleDownload(row) {
 async function loadTasks(silent = false) {
   if (!silent) listLoading.value = true
   try {
-    const params = {}
-    if (appliedFilter.taskName) params.taskName = appliedFilter.taskName
+    const payload = { pageNo: 1, pageSize: 50 }
+    if (appliedFilter.taskName) payload.keywords = appliedFilter.taskName
     if (appliedFilter.monitorType !== null && appliedFilter.monitorType !== undefined) {
-      params.monitorType = appliedFilter.monitorType
+      payload.monitorType = appliedFilter.monitorType
     }
-    tasks.value = (await fetchExportTasks(params)) || []
+    const page = await fetchExportTasks(payload)
+    tasks.value = page?.records || []
   } catch (error) {
     if (!silent) ElMessage.error(error.message || '任务加载失败')
   } finally {

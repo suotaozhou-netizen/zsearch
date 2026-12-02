@@ -78,7 +78,7 @@ public class ArticleSearchController {
 
     @PostMapping
     public ApiResponse<ArticleListVo> search(@Valid @RequestBody MonitorSearchDto request) {
-        log.info("检索接口参数: {}", EsQueryLogSupport.json(request));
+        log.info("ES检索接口参数: {}", EsQueryLogSupport.json(request));
         MonitorType type = MonitorType.fromCode(request.getMonitorType());
         ArticleSearchRequest searchRequest;
         String settingName = null;

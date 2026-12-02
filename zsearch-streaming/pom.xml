@@ -21,6 +21,12 @@
             <artifactId>zsearch-common</artifactId>
         </dependency>
 
+        <!-- common 中将 HanLP 设为 optional，这里显式引入并 shade 进 job jar -->
+        <dependency>
+            <groupId>com.hankcs</groupId>
+            <artifactId>hanlp</artifactId>
+        </dependency>
+
         <!-- Flink 由集群发行包提供，不打进 job jar -->
         <dependency>
             <groupId>org.apache.flink</groupId>

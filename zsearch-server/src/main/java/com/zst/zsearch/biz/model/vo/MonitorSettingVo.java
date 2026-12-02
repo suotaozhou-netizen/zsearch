@@ -12,6 +12,8 @@ public class MonitorSettingVo {
     private String name;
     private String keywords;
     private String excludeKeywords;
+    private Integer queryMode;
+    private Integer maxBackfillDays;
     private Integer status;
     private Integer createUserId;
     private String createUserName;

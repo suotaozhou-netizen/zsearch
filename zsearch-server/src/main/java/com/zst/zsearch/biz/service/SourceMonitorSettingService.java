@@ -14,7 +14,8 @@ import com.zst.zsearch.biz.model.vo.SourceMonitorGroupTreeVo;
 import com.zst.zsearch.biz.model.vo.SourceMonitorGroupVo;
 import com.zst.zsearch.biz.model.vo.SourceMonitorSettingVo;
 import com.zst.zsearch.common.enums.SiteId;
-import com.zst.zsearch.util.SearchExpressionParser;
+import com.zst.zsearch.common.search.KeywordSingleCharPolicy;
+import com.zst.zsearch.common.search.SearchExpressionParser;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -222,10 +223,16 @@ public class SourceMonitorSettingService {
     }
 
     private void parseKeywords(String keywords, String label) {
+        SearchExpressionParser.Node node;
         try {
-            SearchExpressionParser.parse(keywords);
+            node = SearchExpressionParser.parse(keywords);
         } catch (SearchExpressionParser.ParseException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + e.getMessage(), e);
+        }
+        try {
+            KeywordSingleCharPolicy.validate(node);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + "：" + e.getMessage(), e);
         }
     }
 

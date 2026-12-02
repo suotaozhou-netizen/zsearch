@@ -44,14 +44,6 @@
         <div class="article-main">
           <div class="article-head">
             <span class="article-index">{{ rowNumber(index) }}.</span>
-            <el-icon
-              v-if="row.riskLevel"
-              class="risk-icon"
-              :style="{ color: riskMeta(row.riskLevel).color }"
-              :title="row.riskLevel"
-            >
-              <WarningFilled />
-            </el-icon>
             <div class="head-author">
               <span class="head-avatar">
                 <img
@@ -93,6 +85,27 @@
             >
               {{ row.emotion }}
             </el-tag>
+            <el-tag
+              v-if="row.contentType"
+              :type="contentTypeMeta(row.contentType).type"
+              effect="plain"
+              size="small"
+              class="type-tag"
+            >
+              {{ contentTypeMeta(row.contentType).label }}
+            </el-tag>
+            <el-tag
+              v-if="row.informationType"
+              type="info"
+              effect="plain"
+              size="small"
+              class="type-tag"
+            >
+              {{ informationTypeMeta(row.informationType).label }}
+            </el-tag>
+            <span v-if="row.address?.length" class="address-tag" :title="row.address.join('、')">
+              {{ row.address.join('、') }}
+            </span>
           </div>
 
           <div class="article-content">
@@ -156,17 +169,38 @@
               <span class="metric accent"><el-icon><TrendCharts /></el-icon>互动 {{ formatCompactCount(row.interactionCount) }}</span>
             </div>
             <div class="article-actions">
-              <el-button link size="small" :icon="CopyDocument" @click="copyLink(row)">复制链接</el-button>
-              <el-button
-                v-if="row.url"
-                link
-                size="small"
-                type="primary"
-                :icon="Position"
-                @click="openArticle(row)"
-              >
-                查看原文
-              </el-button>
+              <el-tooltip content="AI简报" placement="top" :show-after="200">
+                <button
+                  type="button"
+                  class="action-icon action-ai"
+                  :class="{ running: aiRunning.has(keyOf(row)) }"
+                  :disabled="aiRunning.has(keyOf(row)) || !row.id"
+                  aria-label="AI简报"
+                  @click="generateAIReport(row)"
+                >
+                  AI
+                </button>
+              </el-tooltip>
+              <el-tooltip v-if="row.url" content="查看原文" placement="top" :show-after="200">
+                <button
+                  type="button"
+                  class="action-icon action-article"
+                  aria-label="查看原文"
+                  @click="openArticle(row)"
+                >
+                  原
+                </button>
+              </el-tooltip>
+              <el-tooltip content="复制链接" placement="top" :show-after="200">
+                <button
+                  type="button"
+                  class="action-icon action-copy"
+                  aria-label="复制链接"
+                  @click="copyLink(row)"
+                >
+                  <el-icon><CopyDocument /></el-icon>
+                </button>
+              </el-tooltip>
             </div>
           </div>
         </div>
@@ -267,6 +301,29 @@
         </div>
       </div>
     </Teleport>
+
+    <Teleport to="body">
+      <div v-if="reportVisible" class="report-mask" @click.self="closeReport">
+        <div class="report-shell" role="dialog" aria-modal="true" aria-label="AI简报">
+          <div class="report-head">
+            <span class="report-title" :title="reportTitle">{{ reportTitle }}</span>
+            <button type="button" class="report-close" aria-label="关闭" @click="closeReport">✕</button>
+          </div>
+          <pre class="report-body">{{ reportText }}</pre>
+          <div class="report-foot">
+            <el-button @click="closeReport">关闭</el-button>
+            <el-button
+              type="primary"
+              :icon="Download"
+              :loading="reportDownloading"
+              @click="downloadReport"
+            >
+              下载报告
+            </el-button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -277,26 +334,31 @@ import {
   ChatDotRound,
   Collection,
   CopyDocument,
+  Download,
   Picture,
-  Position,
   Share,
   Star,
   TrendCharts,
-  VideoPlay,
-  WarningFilled
+  VideoPlay
 } from '@element-plus/icons-vue'
-import { exportRealtime } from '../api'
+import {
+  createSimpleReport,
+  downloadAIReport,
+  exportRealtime,
+  fetchAIReportDetail
+} from '../api'
 import { DEFAULT_PAGE_SIZES } from '../constants'
 import {
   clampText,
+  contentTypeMeta,
   downloadBlob,
   emotionMeta,
   formatCompactCount,
   formatDateTime,
   formatFullDateTime,
   highlightSegments,
+  informationTypeMeta,
   parseKeywordTerms,
-  riskMeta,
   siteInfo
 } from '../utils/format'
 
@@ -322,6 +384,9 @@ const EXPORT_FIELDS = [
   { key: 'text', label: '正文' },
   { key: 'name', label: '作者' },
   { key: 'source', label: '信息来源' },
+  { key: 'contentType', label: '内容类型' },
+  { key: 'informationType', label: '信息类型' },
+  { key: 'address', label: '涉及地' },
   { key: 'emotion', label: '情感' },
   { key: 'createdAt', label: '发布时间' },
   { key: 'repostCount', label: '转发数' },
@@ -329,8 +394,7 @@ const EXPORT_FIELDS = [
   { key: 'likeCount', label: '点赞数' },
   { key: 'followerCount', label: '粉丝数' },
   { key: 'collectCount', label: '收藏数' },
-  { key: 'url', label: '链接' },
-  { key: 'riskLevel', label: '风险等级' }
+  { key: 'url', label: '链接' }
 ]
 
 const avatarFailures = reactive(new Set())
@@ -344,6 +408,13 @@ const viewerIndex = ref(0)
 const videoVisible = ref(false)
 const videoUrl = ref('')
 const videoFailures = reactive(new Set())
+const aiRunning = reactive(new Set())
+const reportVisible = ref(false)
+const reportTitle = ref('')
+const reportText = ref('')
+const reportTaskId = ref(null)
+const reportDownloading = ref(false)
+let aiEpoch = 0
 
 const globalTerms = computed(() => {
   const terms = new Set(props.highlightTerms || [])
@@ -412,6 +483,8 @@ function closeExport() {
 onDeactivated(() => {
   exportVisible.value = false
   closeVideo()
+  aiEpoch += 1
+  closeReport()
 })
 
 function exportFileName() {
@@ -453,7 +526,7 @@ function timeFor(row) {
 }
 
 function articleText(row) {
-  const value = row.summary || row.text || row.ocr || row.asr || ''
+  const value = row.text || row.ocr || row.asr || ''
   return clampText(value, 420)
 }
 
@@ -539,7 +612,7 @@ function occurrences(haystack, term) {
 function keywordStats(row) {
   const terms = termsFor(row)
   if (!terms.length) return []
-  const haystack = `${row.title || ''}\n${row.text || row.summary || ''}`
+  const haystack = `${row.title || ''}\n${row.text || ''}`
   return terms
     .map((term) => ({ term, count: occurrences(haystack, term) }))
     .filter((item) => item.count > 0)
@@ -588,6 +661,105 @@ async function copyLink(row) {
     ElMessage.success('原文链接已复制')
   } catch {
     ElMessage.error('复制失败，请手动复制')
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function reportMarkdown(documentText) {
+  if (!documentText) return ''
+  try {
+    const document = JSON.parse(documentText)
+    if (document.plain_text || document.plainText) return document.plain_text || document.plainText
+    if (Array.isArray(document.sections) && document.sections.length) {
+      return document.sections
+        .map((section) => {
+          const heading = section.heading ? `## ${section.heading}\n\n` : ''
+          return `${heading}${section.markdown || ''}`
+        })
+        .join('\n\n')
+    }
+    return document.html || ''
+  } catch {
+    return documentText
+  }
+}
+
+async function pollAiReport(taskId, epoch) {
+  const deadline = Date.now() + 5 * 60 * 1000
+  while (Date.now() < deadline) {
+    await sleep(3000)
+    if (epoch !== aiEpoch) return null
+    let detail
+    try {
+      detail = await fetchAIReportDetail(taskId)
+    } catch (error) {
+      if (error.status >= 400 && error.status < 500) throw error
+      continue
+    }
+    if (!detail) continue
+    if (detail.status === 2 || detail.status === 3) return detail
+  }
+  throw new Error('AI简报生成超时，请稍后在「AI报告下载」中查看')
+}
+
+function openReportDialog(detail) {
+  reportTitle.value = detail.title || `AI简报 #${detail.id}`
+  reportText.value = reportMarkdown(detail.document) || '报告内容为空'
+  reportTaskId.value = detail.id
+  reportVisible.value = true
+}
+
+function closeReport() {
+  reportVisible.value = false
+  reportTitle.value = ''
+  reportText.value = ''
+  reportTaskId.value = null
+}
+
+async function generateAIReport(row) {
+  if (!row.id) {
+    ElMessage.warning('该信息缺少文章ID，无法生成AI简报')
+    return
+  }
+  const key = keyOf(row)
+  if (aiRunning.has(key)) return
+  aiRunning.add(key)
+  const epoch = aiEpoch
+  try {
+    const task = await createSimpleReport(row.id)
+    if (!task?.id) throw new Error('AI简报任务创建失败')
+    ElMessage.info('AI简报生成中，通常需要数十秒，请稍候')
+    const detail = await pollAiReport(task.id, epoch)
+    if (!detail) return
+    if (detail.status === 2) {
+      openReportDialog(detail)
+      ElMessage.success('AI简报已生成')
+    } else {
+      ElMessage.error(detail.errorMsg || 'AI简报生成失败')
+    }
+  } catch (error) {
+    if (epoch === aiEpoch) {
+      ElMessage.error(error.message || 'AI简报生成失败')
+    }
+  } finally {
+    aiRunning.delete(key)
+  }
+}
+
+async function downloadReport() {
+  if (!reportTaskId.value) return
+  reportDownloading.value = true
+  try {
+    const blob = await downloadAIReport(reportTaskId.value)
+    const name = `${(reportTitle.value || 'AI简报').replace(/[\\/:*?"<>|]/g, '_')}.md`
+    downloadBlob(blob, name)
+  } catch (error) {
+    ElMessage.error(error.message || '下载失败')
+  } finally {
+    reportDownloading.value = false
   }
 }
 </script>
@@ -730,10 +902,21 @@ async function copyLink(row) {
   color: #2b3a55;
 }
 
-.risk-icon {
-  margin-top: 4px;
-  font-size: 15px;
+.type-tag {
   flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.address-tag {
+  flex-shrink: 0;
+  max-width: 180px;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 20px;
+  color: #5b6b82;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .head-author {
@@ -908,6 +1091,82 @@ async function copyLink(row) {
   background: rgba(51, 65, 85, 0.95);
 }
 
+.report-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 3100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: rgba(8, 12, 20, 0.65);
+}
+
+.report-shell {
+  display: flex;
+  width: min(760px, 90vw);
+  max-height: 82vh;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(8, 15, 26, 0.35);
+}
+
+.report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #eef2f8;
+}
+
+.report-title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2d3d;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-close {
+  flex-shrink: 0;
+  padding: 0;
+  font-size: 14px;
+  color: #8a97ab;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+.report-close:hover {
+  color: #3b4b62;
+}
+
+.report-body {
+  flex: 1;
+  margin: 0;
+  padding: 18px;
+  overflow: auto;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #2c3a4d;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.report-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px;
+  background: #fafbfd;
+  border-top: 1px solid #eef2f8;
+}
+
 .thumb-placeholder {
   position: absolute;
   top: 50%;
@@ -987,10 +1246,73 @@ async function copyLink(row) {
 .article-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   flex-shrink: 0;
   opacity: 0;
   transition: opacity 0.18s ease;
+}
+
+.action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  cursor: pointer;
+  background: #9aa8bb;
+  border: none;
+  border-radius: 50%;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.action-icon:hover {
+  box-shadow: 0 3px 8px rgba(31, 45, 61, 0.24);
+  transform: translateY(-1px);
+}
+
+.action-icon:disabled {
+  cursor: default;
+  opacity: 0.55;
+  box-shadow: none;
+  transform: none;
+}
+
+.action-icon .el-icon {
+  font-size: 12px;
+}
+
+.action-ai {
+  font-size: 8.5px;
+  letter-spacing: 0.2px;
+  background: linear-gradient(135deg, #4d8dff 0%, #7b61ff 55%, #a855f7 100%);
+  box-shadow: 0 1px 4px rgba(88, 101, 242, 0.35);
+}
+
+.action-ai.running {
+  animation: ai-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ai-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.action-article {
+  background: #93a2b6;
+}
+
+.action-copy {
+  background: #8d9bb0;
 }
 
 .article-card:hover .article-actions {

@@ -47,11 +47,14 @@ abstract class AbstractMonitorSearchParser implements MonitorSearchParser {
         condition.setExcludeKeywords(trimToNull(dto.getExcludeKeywords()));
         condition.setNearSlop(validateNearSlop(dto.getNearSlop()));
         condition.setSearchScope(EsSearchScope.from(dto.getSearchScope()).name());
+        condition.setMatchMode(trimToNull(dto.getMatchMode()));
         applyTimeRange(condition, dto);
         condition.setSources(normalizeValues(dto.getSources()));
         condition.setSiteIds(normalizeValues(dto.getSiteIds()));
         condition.setEmotions(normalizeValues(dto.getEmotions()));
-        condition.setRiskLevels(normalizeValues(dto.getRiskLevels()));
+        condition.setContentTypes(normalizeIntegers(dto.getContentTypes()));
+        condition.setInformationTypes(normalizeIntegers(dto.getInformationTypes()));
+        condition.setAddresses(normalizeValues(dto.getAddresses()));
         return condition;
     }
 
@@ -60,12 +63,15 @@ abstract class AbstractMonitorSearchParser implements MonitorSearchParser {
         target.setExcludeKeywords(source.getExcludeKeywords());
         target.setNearSlop(source.getNearSlop());
         target.setSearchScope(source.getSearchScope());
+        target.setMatchMode(source.getMatchMode());
         target.setStartTime(source.getStartTime());
         target.setEndTime(source.getEndTime());
         target.setSources(source.getSources());
         target.setSiteIds(source.getSiteIds());
         target.setEmotions(source.getEmotions());
-        target.setRiskLevels(source.getRiskLevels());
+        target.setContentTypes(source.getContentTypes());
+        target.setInformationTypes(source.getInformationTypes());
+        target.setAddresses(source.getAddresses());
     }
 
     protected boolean hasCondition(ArticleSearchCondition condition) {
@@ -76,7 +82,9 @@ abstract class AbstractMonitorSearchParser implements MonitorSearchParser {
                 || hasValues(condition.getSources())
                 || hasValues(condition.getSiteIds())
                 || hasValues(condition.getEmotions())
-                || hasValues(condition.getRiskLevels());
+                || hasValues(condition.getContentTypes())
+                || hasValues(condition.getInformationTypes())
+                || hasValues(condition.getAddresses());
     }
 
     protected MonitorSetting requireSetting(MonitorSetting setting) {
@@ -131,7 +139,18 @@ abstract class AbstractMonitorSearchParser implements MonitorSearchParser {
         return normalized.isEmpty() ? null : normalized;
     }
 
-    private boolean hasValues(List<String> values) {
+    private List<Integer> normalizeIntegers(List<Integer> values) {
+        if (values == null || values.isEmpty()) {
+            return null;
+        }
+        List<Integer> normalized = values.stream()
+                .filter(value -> value != null)
+                .distinct()
+                .toList();
+        return normalized.isEmpty() ? null : normalized;
+    }
+
+    private boolean hasValues(List<?> values) {
         return values != null && !values.isEmpty();
     }
 }

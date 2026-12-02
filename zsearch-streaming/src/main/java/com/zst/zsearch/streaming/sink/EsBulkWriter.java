@@ -9,10 +9,9 @@ import co.elastic.clients.elasticsearch.core.bulk.BulkResponseItem;
 import com.zst.zsearch.streaming.dlq.DlqProducer;
 import com.zst.zsearch.streaming.metrics.IngestMetrics;
 import com.zst.zsearch.streaming.model.IngestRecord;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.metrics.MetricGroup;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -23,9 +22,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * 批量写入 ES：_id=articleId，_version=rawVersion，external_gte。
  * 409 视为成功；429/502/503 退避重试；其余错误写 DLQ。刷新交给 Flink checkpoint。
  */
+@Slf4j
 public class EsBulkWriter implements SinkWriter<IngestRecord> {
-
-    private static final Logger log = LoggerFactory.getLogger(EsBulkWriter.class);
 
     private static final String DLQ_BULK_REJECTED = "ES_BULK_REJECTED";
     private static final String DLQ_RETRY_EXHAUSTED = "ES_RETRY_EXHAUSTED";

@@ -1,8 +1,10 @@
 import { searchArticles } from '../api'
 import { SITE_CODE_BY_LABEL } from '../constants'
 import {
+  contentTypeMeta,
   downloadText,
   formatDateTime,
+  informationTypeMeta,
   resolveTimeRange,
   siteLabel,
   toCsv
@@ -35,7 +37,9 @@ export function buildQueryPayload(query = {}) {
       .filter(Boolean)
   }
   if (query.emotions?.length) payload.emotions = [...query.emotions]
-  if (query.riskLevels?.length) payload.riskLevels = [...query.riskLevels]
+  if (query.contentTypes?.length) payload.contentTypes = [...query.contentTypes]
+  if (query.informationTypes?.length) payload.informationTypes = [...query.informationTypes]
+  if (query.addresses?.length) payload.addresses = [...query.addresses]
   return payload
 }
 
@@ -70,8 +74,10 @@ const EXPORT_COLUMNS = [
   { label: '标题', value: 'title' },
   { label: '作者', value: 'name' },
   { label: '平台', value: (row) => siteLabel(row) },
+  { label: '内容类型', value: (row) => contentTypeMeta(row.contentType).label },
+  { label: '信息类型', value: (row) => informationTypeMeta(row.informationType).label },
+  { label: '涉及地', value: (row) => (row.address || []).join('、') },
   { label: '情感', value: 'emotion' },
-  { label: '风险等级', value: 'riskLevel' },
   { label: '发布时间', value: (row) => formatDateTime(row.createdAt) },
   { label: '点赞', value: 'likeCount' },
   { label: '评论', value: 'commentCount' },

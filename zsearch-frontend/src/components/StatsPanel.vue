@@ -28,9 +28,9 @@
         <div class="metric-card">
           <div class="metric-icon amber"><el-icon><BellFilled /></el-icon></div>
           <div class="metric-copy">
-            <span class="metric-label">风险信息</span>
-            <strong class="metric-value">{{ formatCount(riskCount) }}</strong>
-            <span class="metric-foot">重点关注 {{ formatCount(focusRiskCount) }} 条</span>
+            <span class="metric-label">视频信息</span>
+            <strong class="metric-value">{{ formatCount(videoCount) }}</strong>
+            <span class="metric-foot">图文 {{ formatCount(imageTextCount) }} 条</span>
           </div>
         </div>
         <div class="metric-card">
@@ -158,12 +158,12 @@
           <section class="chart-card">
             <div class="chart-head">
               <div>
-                <h3>风险分布</h3>
-                <p>按风险等级统计</p>
+                <h3>内容类型分布</h3>
+                <p>按文本、图文、视频统计</p>
               </div>
             </div>
-            <div v-if="riskRows.length" class="bar-list">
-              <div v-for="row in riskRows" :key="row.label" class="bar-row">
+            <div v-if="contentTypeRows.length" class="bar-list">
+              <div v-for="row in contentTypeRows" :key="row.label" class="bar-row">
                 <span class="bar-label one-line">{{ row.label }}</span>
                 <div class="bar-track">
                   <span class="bar-fill" :style="{ width: `${row.percent}%`, background: row.color }"></span>
@@ -171,7 +171,26 @@
                 <span class="bar-count">{{ formatCount(row.count) }}</span>
               </div>
             </div>
-            <el-empty v-else description="暂无风险数据" :image-size="52" />
+            <el-empty v-else description="暂无内容类型数据" :image-size="52" />
+          </section>
+
+          <section class="chart-card">
+            <div class="chart-head">
+              <div>
+                <h3>信息类型分布</h3>
+                <p>按原创、转发、评论统计</p>
+              </div>
+            </div>
+            <div v-if="informationTypeRows.length" class="bar-list">
+              <div v-for="row in informationTypeRows" :key="row.label" class="bar-row">
+                <span class="bar-label one-line">{{ row.label }}</span>
+                <div class="bar-track">
+                  <span class="bar-fill" :style="{ width: `${row.percent}%`, background: row.color }"></span>
+                </div>
+                <span class="bar-count">{{ formatCount(row.count) }}</span>
+              </div>
+            </div>
+            <el-empty v-else description="暂无信息类型数据" :image-size="52" />
           </section>
         </div>
 
@@ -195,7 +214,7 @@ import {
   Warning
 } from '@element-plus/icons-vue'
 import { overviewStats, sumStats, trendStats } from '../api'
-import { EMOTION_OPTIONS, RISK_OPTIONS } from '../constants'
+import { CONTENT_TYPE_OPTIONS, EMOTION_OPTIONS, INFORMATION_TYPE_OPTIONS } from '../constants'
 import {
   formatChartTime,
   formatCompactCount,
@@ -214,7 +233,7 @@ const props = defineProps({
 
 const loading = ref(false)
 const error = ref('')
-const overview = ref({ total: 0, sources: [], emotions: [], riskLevels: [] })
+const overview = ref({ total: 0, sources: [], emotions: [], contentTypes: [], informationTypes: [] })
 const sums = ref({
   repostCount: 0,
   commentCount: 0,
@@ -228,15 +247,13 @@ const negativeCount = computed(() => (
   (overview.value.emotions || []).find((item) => item.key === '负面')?.count || 0
 ))
 
-const riskCount = computed(() => (
-  (overview.value.riskLevels || []).reduce((sum, item) => sum + Number(item.count || 0), 0)
+const contentCountMap = computed(() => Object.fromEntries(
+  (overview.value.contentTypes || []).map((item) => [String(item.key), Number(item.count || 0)])
 ))
 
-const focusRiskCount = computed(() => (
-  (overview.value.riskLevels || [])
-    .filter((item) => item.key === '重点关注')
-    .reduce((sum, item) => sum + Number(item.count || 0), 0)
-))
+const videoCount = computed(() => contentCountMap.value['3'] || 0)
+
+const imageTextCount = computed(() => contentCountMap.value['2'] || 0)
 
 const interactionTotal = computed(() => {
   const value = sums.value || {}
@@ -286,20 +303,24 @@ const sourceRows = computed(() => {
     })
 })
 
-const riskRows = computed(() => {
+const contentTypeRows = computed(() => buildTypeRows(CONTENT_TYPE_OPTIONS, overview.value.contentTypes))
+
+const informationTypeRows = computed(() => buildTypeRows(INFORMATION_TYPE_OPTIONS, overview.value.informationTypes))
+
+function buildTypeRows(options, buckets) {
   const total = Number(overview.value.total || 0)
   const map = Object.fromEntries(
-    (overview.value.riskLevels || []).map((item) => [item.key, Number(item.count || 0)])
+    (buckets || []).map((item) => [String(item.key), Number(item.count || 0)])
   )
-  return RISK_OPTIONS
+  return options
     .map((item) => ({
       label: item.label,
-      count: map[item.value] || 0,
-      percent: total ? Math.max(3, ((map[item.value] || 0) / total) * 100) : 0,
+      count: map[String(item.value)] || 0,
+      percent: total ? Math.max(3, ((map[String(item.value)] || 0) / total) * 100) : 0,
       color: item.color
     }))
     .filter((item) => item.count > 0)
-})
+}
 
 const trendPoints = computed(() => {
   const buckets = trend.value.buckets || []
@@ -389,7 +410,9 @@ function buildBasePayload() {
     endTime: query.endTime || null,
     siteIds: query.siteIds || [],
     emotions: query.emotions || [],
-    riskLevels: query.riskLevels || []
+    contentTypes: query.contentTypes || [],
+    informationTypes: query.informationTypes || [],
+    addresses: query.addresses || []
   })
 }
 
@@ -405,7 +428,7 @@ async function load() {
       sumStats(base),
       trendStats({ ...base, timeField: 'createdAt', interval })
     ])
-    overview.value = overviewData || { total: 0, sources: [], emotions: [], riskLevels: [] }
+    overview.value = overviewData || { total: 0, sources: [], emotions: [], contentTypes: [], informationTypes: [] }
     sums.value = sumData?.sums || {
       repostCount: 0,
       commentCount: 0,

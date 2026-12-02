@@ -1,16 +1,15 @@
-# zSearch 初始索引脚本：单索引 zsearch_article，不使用别名。
-# 读写双方统一使用该索引名：
-#   - zsearch-server：ES_INDEX 默认 zsearch_article
-#   - zsearch-streaming：--es.index 默认 zsearch_article
-# 注意：第 2 步会删除现有 zsearch_article 及其全部数据，确认后再执行。
-# 字段命名：ES 客户端为 SNAKE_CASE；homeUrl/siteId/userId/imageList/videoList 为显式驼峰。
-# score、highlight 为查询期字段，不落库、不建 mapping。
+# zSearch 索引脚本
+# 索引名：zsearch_article（单索引，无别名，server 读、Flink 写同名）
+# 全文检索统一走 all_content；title/text/ocr/asr/name 通过 copy_to 汇总。
+# title/text/ocr/asr 根字段不建索引，只保留 ngram/single 子字段；标题不截断。
+# name 保留 ngram 根字段与 keyword 子字段，支持账号名单独检索。
+# address/setting_tags 只做 keyword terms 精确过滤，不参与全文检索。
 # dynamic=strict：未在 mapping 中的字段直接报错，防止契约漂移。
 
 ### 1. 查看现有索引
 GET http://192.168.88.101:9200/_cat/indices/zsearch_article?v&h=health,status,index,docs.count
 
-### 2. 删除旧索引（会清空数据）
+### 2. 删除旧索引（会清空数据，确认后再执行）
 DELETE http://192.168.88.101:9200/zsearch_article
 
 ### 3. 创建索引
@@ -23,38 +22,39 @@ Content-Type: application/json
     "number_of_replicas": 0,
     "refresh_interval": "1s",
     "analysis": {
-      "filter": {
-        "synonym_filter": {
-          "type": "synonym",
-          "expand": false,
-          "synonyms": [
-            "深圳,深圳市,鹏城",
-            "男生,男性,男孩,男士"
-          ]
+      "char_filter": {
+        "strip_invisible": {
+          "type": "pattern_replace",
+          "pattern": "[\\u200B-\\u200D\\uFEFF]",
+          "replacement": ""
+        }
+      },
+      "normalizer": {
+        "lowercase_normalizer": {
+          "type": "custom",
+          "filter": ["lowercase"]
         }
       },
       "tokenizer": {
         "ngram_tokenizer": {
           "type": "ngram",
           "min_gram": 2,
-          "max_gram": 3,
+          "max_gram": 2,
           "token_chars": ["letter", "digit"]
         }
       },
       "analyzer": {
-        "ik_index": {
-          "type": "custom",
-          "tokenizer": "ik_max_word",
-          "filter": ["synonym_filter"]
-        },
-        "ik_search": {
-          "type": "custom",
-          "tokenizer": "ik_smart",
-          "filter": ["synonym_filter"]
-        },
         "ngram_analyzer": {
           "type": "custom",
-          "tokenizer": "ngram_tokenizer"
+          "char_filter": ["strip_invisible"],
+          "tokenizer": "ngram_tokenizer",
+          "filter": ["cjk_width", "lowercase"]
+        },
+        "single_analyzer": {
+          "type": "custom",
+          "char_filter": ["strip_invisible"],
+          "tokenizer": "standard",
+          "filter": ["cjk_width", "lowercase"]
         }
       }
     }
@@ -63,46 +63,134 @@ Content-Type: application/json
     "dynamic": "strict",
     "properties": {
       "id": {
-        "type": "keyword",
-        "ignore_above": 32
+        "type": "keyword"
       },
 
       "title": {
         "type": "text",
-        "analyzer": "ik_index",
-        "search_analyzer": "ik_search",
+        "index": false,
+        "copy_to": ["all_content"],
         "fields": {
           "ngram": {
             "type": "text",
             "analyzer": "ngram_analyzer",
-            "search_analyzer": "ngram_analyzer"
+            "search_analyzer": "ngram_analyzer",
+            "norms": false
           },
-          "keyword": {
-            "type": "keyword",
-            "ignore_above": 256
+          "single": {
+            "type": "text",
+            "analyzer": "single_analyzer",
+            "norms": false
           }
         }
       },
+
       "text": {
         "type": "text",
-        "analyzer": "ik_index",
-        "search_analyzer": "ik_search",
+        "index": false,
+        "copy_to": ["all_content"],
         "fields": {
           "ngram": {
             "type": "text",
             "analyzer": "ngram_analyzer",
-            "search_analyzer": "ngram_analyzer"
+            "search_analyzer": "ngram_analyzer",
+            "norms": false
+          },
+          "single": {
+            "type": "text",
+            "analyzer": "single_analyzer",
+            "norms": false
           }
         }
       },
-      "summary": {
+
+      "ocr": {
         "type": "text",
-        "analyzer": "ik_index",
-        "search_analyzer": "ik_search"
+        "index": false,
+        "copy_to": ["all_content"],
+        "fields": {
+          "ngram": {
+            "type": "text",
+            "analyzer": "ngram_analyzer",
+            "search_analyzer": "ngram_analyzer",
+            "norms": false
+          },
+          "single": {
+            "type": "text",
+            "analyzer": "single_analyzer",
+            "norms": false
+          }
+        }
+      },
+
+      "asr": {
+        "type": "text",
+        "index": false,
+        "copy_to": ["all_content"],
+        "fields": {
+          "ngram": {
+            "type": "text",
+            "analyzer": "ngram_analyzer",
+            "search_analyzer": "ngram_analyzer",
+            "norms": false
+          },
+          "single": {
+            "type": "text",
+            "analyzer": "single_analyzer",
+            "norms": false
+          }
+        }
+      },
+
+      "name": {
+        "type": "text",
+        "analyzer": "ngram_analyzer",
+        "search_analyzer": "ngram_analyzer",
+        "norms": false,
+        "copy_to": ["all_content"],
+        "fields": {
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 512,
+            "normalizer": "lowercase_normalizer"
+          },
+          "single": {
+            "type": "text",
+            "analyzer": "single_analyzer",
+            "norms": false
+          }
+        }
+      },
+
+      "all_content": {
+        "type": "text",
+        "analyzer": "ngram_analyzer",
+        "search_analyzer": "ngram_analyzer",
+        "norms": false,
+        "fields": {
+          "single": {
+            "type": "text",
+            "analyzer": "single_analyzer",
+            "norms": false
+          }
+        }
+      },
+
+      "content_type": {
+        "type": "integer"
+      },
+      "information_type": {
+        "type": "integer"
+      },
+      "address": {
+        "type": "keyword",
+        "ignore_above": 256,
+        "normalizer": "lowercase_normalizer"
       },
       "source": {
         "type": "keyword",
-        "ignore_above": 128
+        "ignore_above": 128,
+        "normalizer": "lowercase_normalizer"
       },
       "url": {
         "type": "keyword",
@@ -111,21 +199,17 @@ Content-Type: application/json
       },
       "created_at": {
         "type": "date",
-        "format": "strict_date_optional_time||epoch_millis"
+        "format": "yyyy-MM-dd HH:mm:ss||yyyy-MM-dd||strict_date_optional_time||epoch_millis"
       },
       "crawler_time": {
         "type": "date",
-        "format": "strict_date_optional_time||epoch_millis"
+        "format": "yyyy-MM-dd HH:mm:ss||yyyy-MM-dd||strict_date_optional_time||epoch_millis"
       },
       "indexed_at": {
         "type": "date",
-        "format": "strict_date_optional_time||epoch_millis"
+        "format": "yyyy-MM-dd HH:mm:ss||yyyy-MM-dd||strict_date_optional_time||epoch_millis"
       },
 
-      "name": {
-        "type": "keyword",
-        "ignore_above": 256
-      },
       "avatar": {
         "type": "keyword",
         "index": false,
@@ -157,20 +241,12 @@ Content-Type: application/json
       },
 
       "emotion": {
-        "type": "keyword"
+        "type": "keyword",
+        "normalizer": "lowercase_normalizer"
       },
-      "risk_level": {
-        "type": "keyword"
-      },
-      "ocr": {
-        "type": "text",
-        "analyzer": "ik_index",
-        "search_analyzer": "ik_search"
-      },
-      "asr": {
-        "type": "text",
-        "analyzer": "ik_index",
-        "search_analyzer": "ik_search"
+      "setting_tags": {
+        "type": "keyword",
+        "ignore_above": 64
       },
 
       "repost_count": {
@@ -202,39 +278,63 @@ Content-Type: application/json
         "type": "integer"
       },
       "content_hash": {
-        "type": "keyword",
-        "ignore_above": 64
+        "type": "keyword"
       }
     }
   }
 }
 
-### 4. 验证 mapping（应无 aliases 输出）
+### 4. 验证 mapping
 GET http://192.168.88.101:9200/zsearch_article/_mapping
 
-### 5. 写入一条样例并立即刷新
-PUT http://192.168.88.101:9200/zsearch_article/_doc/test-avatar-001?refresh=true
+### 5. 分词验证：ngram 应切出 深圳/圳南/南山/山区/区a/a股/股市/市场
+POST http://192.168.88.101:9200/zsearch_article/_analyze
 Content-Type: application/json
 
 {
-  "id": "test-avatar-001",
+  "analyzer": "ngram_analyzer",
+  "text": "深圳南山区A股市场"
+}
+
+### 6. 分词验证：single 中文按单字、英文不拆字母
+POST http://192.168.88.101:9200/zsearch_article/_analyze
+Content-Type: application/json
+
+{
+  "analyzer": "single_analyzer",
+  "text": "深圳A股"
+}
+
+### 7. 字段契约验证
+GET http://192.168.88.101:9200/zsearch_article/_field_caps?fields=all_content,all_content.single,title.ngram,title.single,text.ngram,text.single,ocr.ngram,ocr.single,asr.ngram,asr.single,name,name.keyword,name.single,address,setting_tags,content_type,information_type
+
+### 8. 写入一条样例并立即刷新
+PUT http://192.168.88.101:9200/zsearch_article/_doc/4f8a2c1d9e7b3a6f5c0d2e8b1a3f6c9d?refresh=true
+Content-Type: application/json
+
+{
+  "id": "4f8a2c1d9e7b3a6f5c0d2e8b1a3f6c9d",
   "title": "某企业发生事故",
   "text": "现场发生火灾，造成2人死亡，引发投诉和质疑",
-  "summary": "现场发生火灾，造成2人死亡",
   "name": "测试账号",
+  "ocr": "深圳南山现场图片文字",
+  "asr": "深圳南山现场视频语音",
   "avatar": "https://img.example.com/avatar.jpg",
   "homeUrl": "https://weibo.com/u/1",
   "siteId": "4",
   "userId": "u-1",
   "imageList": ["https://img.example.com/1.jpg"],
   "videoList": [],
-  "source": "微博",
-  "url": "https://example.com/test-avatar-001",
-  "created_at": "2026-11-18T10:00:00",
-  "crawler_time": "2026-11-18T10:01:00",
-  "indexed_at": "2026-11-18T10:02:00",
-  "emotion": "负面",
-  "risk_level": "重点关注",
+  "content_type": 2,
+  "information_type": 1,
+  "address": ["深圳南山"],
+  "source": "weibo",
+  "url": "https://example.com/4f8a2c1d9e7b3a6f5c0d2e8b1a3f6c9d",
+  "created_at": "2026-11-18 10:00:00",
+  "crawler_time": "2026-11-18 10:01:00",
+  "indexed_at": "2026-11-18 10:02:00",
+  "emotion": "negative",
+  "setting_tags": ["1001"],
   "repost_count": 10,
   "comment_count": 20,
   "like_count": 30,
@@ -243,68 +343,97 @@ Content-Type: application/json
   "interaction_count": 150,
   "text_length": 22,
   "raw_version": 1763424000000,
-  "pipeline_version": 1,
+  "pipeline_version": 2,
   "content_hash": "4f8a2c1d9e7b3a6f5c0d2e8b1a3f6c9d2e5b8a1c"
 }
 
-### 6. 验证检索、头像返回、平台聚合
+### 9. 验证全文检索：二字 term（命中 all_content 的 bigram）
 POST http://192.168.88.101:9200/zsearch_article/_search
 Content-Type: application/json
 
 {
+  "size": 0,
   "query": {
-    "bool": {
-      "must": [
-        {
-          "multi_match": {
-            "query": "深圳",
-            "fields": ["title^2.0", "text^1.5", "ocr^1.0", "asr^1.0", "title.ngram^0.5", "text.ngram^0.3"],
-            "type": "phrase"
-          }
-        }
-      ],
-      "filter": [
-        {
-          "terms": {
-            "siteId": ["1", "4"]
-          }
-        },
-        {
-          "range": {
-            "created_at": {
-              "gte": "2026-11-01T00:00:00",
-              "lte": "2026-11-18T23:59:59"
-            }
-          }
-        }
-      ]
+    "term": {
+      "all_content": "深圳"
     }
-  },
-  "from": 0,
-  "size": 20,
-  "track_total_hits": true,
-  "sort": [
-    {
-      "created_at": {
-        "order": "desc"
-      }
-    }
-  ],
-  "_source": [
-    "id", "title", "summary", "name", "avatar", "siteId", "userId",
-    "source", "url", "homeUrl", "created_at", "emotion", "risk_level",
-    "interaction_count", "text_length", "raw_version", "pipeline_version",
-    "content_hash", "indexed_at"
-  ],
-  "aggs": {
-    "by_site": {
-      "terms": {
-        "field": "siteId",
-        "size": 10
+  }
+}
+
+### 10. 验证全文检索：多字 phrase
+POST http://192.168.88.101:9200/zsearch_article/_search
+Content-Type: application/json
+
+{
+  "size": 0,
+  "query": {
+    "match_phrase": {
+      "all_content": {
+        "query": "深圳南山",
+        "slop": 0
       }
     }
   }
 }
 
-### 7. 清理样例数据（可选）
-DELETE http://192.168.88.101:9200/zsearch_article/_doc/test-avatar-001
+### 11. 验证单字检索
+POST http://192.168.88.101:9200/zsearch_article/_search
+Content-Type: application/json
+
+{
+  "size": 0,
+  "query": {
+    "term": {
+      "all_content.single": "深"
+    }
+  }
+}
+
+### 12. 验证标题单独检索
+POST http://192.168.88.101:9200/zsearch_article/_search
+Content-Type: application/json
+
+{
+  "size": 0,
+  "query": {
+    "term": {
+      "title.ngram": "深圳"
+    }
+  }
+}
+
+### 13. 验证用户名单独检索
+POST http://192.168.88.101:9200/zsearch_article/_search
+Content-Type: application/json
+
+{
+  "size": 0,
+  "query": {
+    "match": {
+      "name": {
+        "query": "深圳男生",
+        "operator": "or",
+        "minimum_should_match": "2"
+      }
+    }
+  }
+}
+
+### 14. 验证地域/方案标签精确过滤
+POST http://192.168.88.101:9200/zsearch_article/_search
+Content-Type: application/json
+
+{
+  "size": 0,
+  "query": {
+    "bool": {
+      "filter": [
+        { "terms": { "address": ["深圳南山"] } },
+        { "terms": { "setting_tags": ["1001"] } }
+      ]
+    }
+  }
+}
+
+### 15. 清理样例数据（可选）
+DELETE http://192.168.88.101:9200/zsearch_article/_doc/4f8a2c1d9e7b3a6f5c0d2e8b1a3f6c9d

@@ -29,7 +29,9 @@ class EsDocumentSerializationTest {
         document.setVideoList(List.of("https://video/1.mp4"));
         document.setCreatedAt("2026-11-20T20:00:00");
         document.setCrawlerTime("2026-11-20T23:20:00");
-        document.setRiskLevel("重点关注");
+        document.setContentType(2);
+        document.setInformationType(1);
+        document.setAddress(List.of("深圳南山"));
         document.setTextLength(10);
         document.setInteractionCount(36L);
         document.setRawVersion(1710000000000L);
@@ -43,8 +45,8 @@ class EsDocumentSerializationTest {
 
         assertThat(fields).containsKeys(
                 "id", "homeUrl", "siteId", "userId", "imageList", "videoList",
-                "created_at", "crawler_time", "risk_level", "text_length", "interaction_count",
-                "raw_version", "pipeline_version", "content_hash", "indexed_at");
+                "created_at", "crawler_time", "content_type", "information_type", "address",
+                "text_length", "interaction_count", "raw_version", "pipeline_version", "content_hash", "indexed_at");
         assertThat(fields).doesNotContainKeys("home_url", "site_id", "user_id", "image_list", "video_list");
     }
 }

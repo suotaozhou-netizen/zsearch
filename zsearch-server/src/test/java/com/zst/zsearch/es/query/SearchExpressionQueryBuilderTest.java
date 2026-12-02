@@ -1,7 +1,7 @@
 package com.zst.zsearch.es.query;
 
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
-import com.zst.zsearch.util.SearchExpressionParser;
+import com.zst.zsearch.common.search.SearchExpressionParser;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,19 +37,93 @@ class SearchExpressionQueryBuilderTest {
         String json = build("深圳*男生", 5);
 
         assertThat(json).contains("\"intervals\"");
-        assertThat(json).contains("\"text\"");
+        assertThat(json).contains("\"all_content\"");
         assertThat(json).contains("\"all_of\"");
         assertThat(json).contains("\"max_gaps\"");
         assertThat(json).contains("\"ordered\"");
     }
 
     @Test
-    void searchesTextOcrAndAsrFields() {
+    void searchesAllContentForTwoChars() {
         String json = build("深圳", 5);
 
-        assertThat(json).contains("\"text^1.5\"");
-        assertThat(json).contains("\"ocr^1.0\"");
-        assertThat(json).contains("\"asr^1.0\"");
+        assertThat(json)
+                .contains("\"term\"")
+                .contains("\"all_content\"")
+                .doesNotContain("title.ngram")
+                .doesNotContain("text.ngram")
+                .doesNotContain("^");
+    }
+
+    @Test
+    void defaultsToLooseNgramTokenRecall() {
+        String json = build("深圳男生", 7);
+
+        assertThat(json)
+                .contains("\"type\":\"best_fields\"")
+                .contains("\"operator\":\"or\"")
+                .contains("\"minimum_should_match\":\"2\"")
+                .doesNotContain("\"slop\"")
+                .doesNotContain("text^2.0");
+    }
+
+    @Test
+    void preciseUsesNgramPhrase() {
+        Query query = SearchExpressionQueryBuilder.build(
+                SearchExpressionParser.parse("深圳男生"), 7,
+                EsSearchScope.FULL_TEXT, KeywordMatchMode.PRECISE);
+
+        assertThat(query.toString())
+                .contains("\"type\":\"phrase\"")
+                .contains("\"slop\":0")
+                .doesNotContain("best_fields")
+                .doesNotContain("\"filter\"")
+                .doesNotContain("text^2.0");
+    }
+
+    @Test
+    void singleCharUsesSingleFieldsInBothModes() {
+        for (KeywordMatchMode mode : KeywordMatchMode.values()) {
+            String json = SearchExpressionQueryBuilder.build(
+                    SearchExpressionParser.parse("深"), 7, EsSearchScope.FULL_TEXT, mode).toString();
+
+            assertThat(json)
+                    .contains("\"term\"")
+                    .contains("all_content.single")
+                    .doesNotContain(".ngram");
+        }
+    }
+
+    @Test
+    void twoCharsUsesTermInBothModes() {
+        for (KeywordMatchMode mode : KeywordMatchMode.values()) {
+            String json = SearchExpressionQueryBuilder.build(
+                    SearchExpressionParser.parse("深圳"), 7, EsSearchScope.FULL_TEXT, mode).toString();
+
+            assertThat(json)
+                    .contains("\"term\"")
+                    .contains("all_content")
+                    .doesNotContain("multi_match");
+        }
+    }
+
+    @Test
+    void nameScopeUsesNgramTokenRecall() {
+        String json = SearchExpressionQueryBuilder.build(
+                SearchExpressionParser.parse("深圳男生"), 7,
+                EsSearchScope.NAME, KeywordMatchMode.LOOSE).toString();
+
+        assertThat(json)
+                .contains("\"name\"")
+                .contains("best_fields")
+                .contains("\"operator\":\"or\"");
+    }
+
+    @Test
+    void convertsTraditionalQueryTerms() {
+        String json = build("臺灣", 7);
+
+        assertThat(json).contains("台湾").doesNotContain("臺灣");
     }
 
     @Test
@@ -63,8 +137,9 @@ class SearchExpressionQueryBuilderTest {
                 SearchExpressionParser.parse("深圳"), 7, EsSearchScope.TITLE);
 
         assertThat(query.toString())
-                .contains("title^2.0")
-                .doesNotContain("text^1.5");
+                .contains("title.ngram")
+                .doesNotContain("title^3.0")
+                .doesNotContain("text");
     }
 
     @Test

@@ -25,13 +25,28 @@ database/*.db
 .workbuddy/
 
 # --- 本地配置与密钥（真实数据库密码只放在这里）---
-application-local.yml
+application-*.yml
+application-*.yaml
 .env
 .env.*
+*.env
 !.env.example
 *.pem
 *.key
 *.p12
+*.jks
+*.keystore
+*.crt
+*.cer
+*.p8
+credentials.json
+*service-account*.json
+client_secret*.json
+.npmrc
+.pypirc
+.netrc
+.git-credentials
+*.dump
 
 # --- 第三方采集器（1.9G，按 README 自行安装）---
 MediaCrawler-main/

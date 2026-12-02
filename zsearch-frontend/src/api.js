@@ -284,12 +284,32 @@ export function fetchExportTask(id) {
   return get(`/export/task/${id}`)
 }
 
-export function fetchExportTasks(params) {
-  return get('/export/tasks', params)
+export function fetchExportTasks(payload) {
+  return post('/export/tasks', payload)
 }
 
 export function downloadExportTask(id) {
   return http.get(`/export/download/${id}`, { responseType: 'blob', timeout: 120000 })
+}
+
+export function createSimpleReport(articleId) {
+  return http.post('/aiReport/simpleReport', null, { params: { id: articleId } })
+}
+
+export function fetchAIReports(payload) {
+  return post('/aiReport/list', payload)
+}
+
+export function fetchAIReportDetail(id) {
+  return get('/aiReport/detail', { id })
+}
+
+export function deleteAIReport(id) {
+  return http.post('/aiReport/delete', null, { params: { id } })
+}
+
+export function downloadAIReport(id) {
+  return http.get('/aiReport/download', { params: { id }, responseType: 'blob', timeout: 120000 })
 }
 
 document.addEventListener('visibilitychange', () => {

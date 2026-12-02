@@ -4,18 +4,16 @@ import com.zst.zsearch.common.id.ContentFingerprint;
 import com.zst.zsearch.common.json.JsonCodec;
 import com.zst.zsearch.common.model.IngestEnvelope;
 import com.zst.zsearch.streaming.model.IngestRecord;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.metrics.Counter;
 import org.apache.flink.streaming.api.functions.ProcessFunction;
 import org.apache.flink.util.Collector;
 import org.apache.flink.util.OutputTag;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+@Slf4j
 public class ArticleValidateFunction extends ProcessFunction<IngestRecord, IngestRecord> {
-
-    private static final Logger log = LoggerFactory.getLogger(ArticleValidateFunction.class);
 
     public static final String PARSE_ERROR = "PARSE_ERROR";
     public static final String EMPTY_PAYLOAD = "EMPTY_PAYLOAD";

@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class EnricherChainTest {
 
-    private final EnricherChain chain = new EnricherChain(12);
+    private final EnricherChain chain = new EnricherChain();
 
     @Test
     void copiesFieldsAndComputesDerivedValues() {
@@ -22,6 +22,7 @@ class EnricherChainTest {
         raw.setUserId("u-1");
         raw.setAvatar("https://img.example.com/avatar.jpg");
         raw.setImageList(List.of("https://img/1.jpg"));
+        raw.setAddress(List.of(" 深圳市 ", "深圳市", "", "广州市"));
         raw.setRawVersion(1710000000000L);
         raw.setRepostCount(10L);
         raw.setCommentCount(20L);
@@ -38,38 +39,61 @@ class EnricherChainTest {
         assertThat(document.getUserId()).isEqualTo("u-1");
         assertThat(document.getAvatar()).isEqualTo("https://img.example.com/avatar.jpg");
         assertThat(document.getImageList()).containsExactly("https://img/1.jpg");
+        assertThat(document.getAddress()).containsExactly("深圳市", "广州市");
+        assertThat(document.getContentType()).isEqualTo(2);
+        assertThat(document.getInformationType()).isEqualTo(1);
         assertThat(document.getRawVersion()).isEqualTo(1710000000000L);
         assertThat(document.getTextLength()).isEqualTo(raw.getText().length());
         assertThat(document.getInteractionCount()).isEqualTo(36L);
-        assertThat(document.getSummary()).isEqualTo(raw.getText().substring(0, 12));
         assertThat(document.getEmotion()).isEqualTo("负面");
-        assertThat(document.getRiskLevel()).isEqualTo("重点关注");
     }
 
     @Test
-    void keepsCollectedValuesAndSkipsSummaryWhenPresent() {
+    void keepsCollectedValues() {
         RawArticle raw = new RawArticle();
         raw.setTitle("普通新闻");
-        raw.setText("这是一段足够长的正文，本来可以被截断成摘要");
-        raw.setSummary("采集方提供的摘要");
+        raw.setText("这是一段足够长的正文");
         raw.setEmotion("正面");
-        raw.setRiskLevel("关注风险");
+        raw.setContentType(3);
+        raw.setInformationType(2);
 
-        ArticleIndexDocument document = new EnricherChain(5).assemble("article-2", raw);
+        ArticleIndexDocument document = chain.assemble("article-2", raw);
 
-        assertThat(document.getSummary()).isEqualTo("采集方提供的摘要");
         assertThat(document.getEmotion()).isEqualTo("正面");
-        assertThat(document.getRiskLevel()).isEqualTo("关注风险");
+        assertThat(document.getContentType()).isEqualTo(3);
+        assertThat(document.getInformationType()).isEqualTo(2);
     }
 
     @Test
-    void leavesSummaryEmptyWhenTextMissing() {
+    void convertsTraditionalFieldsBeforeIndexing() {
+        RawArticle raw = new RawArticle();
+        raw.setTitle("臺灣地區發生火災");
+        raw.setText("臺北市民眾發現火災並投訴");
+        raw.setName("陳先生");
+        raw.setOcr("臺灣");
+        raw.setAsr("發生火災");
+        raw.setAddress(List.of("臺北市"));
+
+        ArticleIndexDocument document = chain.assemble("article-trad", raw);
+
+        assertThat(document.getTitle()).isEqualTo("台湾地区发生火灾");
+        assertThat(document.getText()).isEqualTo("台北市民众发现火灾并投诉");
+        assertThat(document.getName()).isEqualTo("陈先生");
+        assertThat(document.getOcr()).isEqualTo("台湾");
+        assertThat(document.getAsr()).isEqualTo("发生火灾");
+        assertThat(document.getAddress()).contains("台北市");
+    }
+
+    @Test
+    void derivesTextContentTypeWhenNoMedia() {
         RawArticle raw = new RawArticle();
         raw.setTitle("只有标题");
 
-        ArticleIndexDocument document = new EnricherChain(10).assemble("article-3", raw);
+        ArticleIndexDocument document = chain.assemble("article-3", raw);
 
-        assertThat(document.getSummary()).isNull();
+        assertThat(document.getContentType()).isEqualTo(1);
+        assertThat(document.getInformationType()).isEqualTo(1);
+        assertThat(document.getAddress()).isEmpty();
         assertThat(document.getTextLength()).isZero();
         assertThat(document.getInteractionCount()).isZero();
     }

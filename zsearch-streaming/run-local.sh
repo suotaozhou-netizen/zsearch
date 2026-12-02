@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # 本地 MiniCluster 启动数据流作业，日志同时输出到控制台和 target/ingest.log
 # 用法：bash zsearch-streaming/run-local.sh [额外的 --参数]
-# 可通过环境变量覆盖：KAFKA_BOOTSTRAP / KAFKA_TOPIC / ES_URIS / ES_INDEX / PARALLELISM / CHECKPOINT_DIR / ZSEARCH_LOG_LEVEL
+# 连接与凭证优先从 run-local.env 读取（已 gitignore，模板见 run-local.env.example），
+# 也可用环境变量覆盖：ZSEARCH_KAFKA_SERVERS / ZSEARCH_ES_URIS / ZSEARCH_ES_USERNAME / ZSEARCH_ES_PASSWORD
+# 其他覆盖：KAFKA_TOPIC / ES_INDEX / PARALLELISM / CHECKPOINT_DIR / ZSEARCH_LOG_LEVEL
 set -euo pipefail
 cd "$(dirname "$0")"
 
-BOOTSTRAP="${KAFKA_BOOTSTRAP:-8.163.135.98:9092}"
+if [ -f run-local.env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . ./run-local.env
+  set +a
+fi
+
+BOOTSTRAP="${KAFKA_BOOTSTRAP:-${ZSEARCH_KAFKA_SERVERS:-localhost:9092}}"
 KAFKA_TOPIC="${KAFKA_TOPIC:-search-topic}"
-ES_URIS="${ES_URIS:-http://8.163.135.98:9200}"
+ES_URIS="${ES_URIS:-${ZSEARCH_ES_URIS:-http://localhost:9200}}"
 ES_INDEX="${ES_INDEX:-zsearch_article}"
 PARALLELISM="${PARALLELISM:-1}"
 ZSEARCH_LOG_LEVEL="${ZSEARCH_LOG_LEVEL:-info}"

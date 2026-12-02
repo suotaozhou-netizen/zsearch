@@ -38,6 +38,16 @@ public class MonitorSetting {
     private String excludeKeywords;
 
     /**
+     * 查询模式：0 查询时关键词匹配，1 入库打标后用 setting_tags 查询
+     */
+    private Integer queryMode;
+
+    /**
+     * 最大回溯天数（1-7），仅打标签方案生效
+     */
+    private Integer maxBackfillDays;
+
+    /**
      * 0:正常  1:删除
      */
     private Integer status;
@@ -61,4 +71,8 @@ public class MonitorSetting {
      * 创建用户名
      */
     private String createUserName;
+
+    public boolean isTagMode() {
+        return Integer.valueOf(1).equals(queryMode);
+    }
 }

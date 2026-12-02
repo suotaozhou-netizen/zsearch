@@ -23,12 +23,7 @@
 
       <div class="filter-spacer"></div>
 
-      <el-select
-        v-model="filters.sort"
-        size="small"
-        class="sort-select"
-        @change="emit('change')"
-      >
+      <el-select v-model="filters.sort" size="small" class="sort-select">
         <template #prefix>
           <el-icon><Sort /></el-icon>
         </template>
@@ -91,7 +86,6 @@
           clearable
           class="advanced-input"
           @keyup.enter="emit('search')"
-          @change="emit('change')"
         >
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
@@ -106,52 +100,90 @@
           clearable
           class="advanced-input"
           @keyup.enter="emit('search')"
-          @change="emit('change')"
         />
       </div>
 
-      <div class="advanced-item">
-        <span class="filter-label">情感</span>
-        <el-select
-          v-model="filters.emotions"
-          size="small"
-          multiple
-          collapse-tags
-          collapse-tags-tooltip
-          clearable
-          placeholder="全部情感"
-          class="advanced-select narrow"
-          @change="emit('change')"
+      <div class="pill-row">
+        <span class="filter-label">信息属性</span>
+        <button
+          type="button"
+          class="filter-pill"
+          :class="{ active: !filters.emotions?.length }"
+          @click="filters.emotions = []"
         >
-          <el-option
-            v-for="item in EMOTION_OPTIONS"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-          />
-        </el-select>
+          全部
+        </button>
+        <button
+          v-for="item in EMOTION_OPTIONS"
+          :key="item.value"
+          type="button"
+          class="filter-pill"
+          :class="{ active: filters.emotions?.includes(item.value) }"
+          @click="toggleSingle('emotions', item.value)"
+        >
+          {{ item.label }}
+        </button>
+      </div>
+
+      <div class="pill-row">
+        <span class="filter-label">内容类型</span>
+        <button
+          type="button"
+          class="filter-pill"
+          :class="{ active: !filters.contentTypes?.length }"
+          @click="filters.contentTypes = []"
+        >
+          全部
+        </button>
+        <button
+          v-for="item in CONTENT_TYPE_OPTIONS"
+          :key="item.value"
+          type="button"
+          class="filter-pill"
+          :class="{ active: filters.contentTypes?.includes(item.value) }"
+          @click="toggleSingle('contentTypes', item.value)"
+        >
+          {{ item.label }}
+        </button>
+      </div>
+
+      <div class="pill-row">
+        <span class="filter-label">信息类型</span>
+        <button
+          type="button"
+          class="filter-pill"
+          :class="{ active: !filters.informationTypes?.length }"
+          @click="filters.informationTypes = []"
+        >
+          全部
+        </button>
+        <button
+          v-for="item in INFORMATION_TYPE_OPTIONS"
+          :key="item.value"
+          type="button"
+          class="filter-pill"
+          :class="{ active: filters.informationTypes?.includes(item.value) }"
+          @click="toggleSingle('informationTypes', item.value)"
+        >
+          {{ item.label }}
+        </button>
       </div>
 
       <div class="advanced-item">
-        <span class="filter-label">风险</span>
+        <span class="filter-label">涉及地</span>
         <el-select
-          v-model="filters.riskLevels"
+          v-model="filters.addresses"
           size="small"
           multiple
+          filterable
+          allow-create
+          default-first-option
           collapse-tags
           collapse-tags-tooltip
           clearable
-          placeholder="全部等级"
-          class="advanced-select narrow"
-          @change="emit('change')"
-        >
-          <el-option
-            v-for="item in RISK_OPTIONS"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-          />
-        </el-select>
+          placeholder="输入地名后回车"
+          class="advanced-select"
+        />
       </div>
 
       <div class="advanced-actions">
@@ -167,8 +199,9 @@ import { computed, ref } from 'vue'
 import { ArrowDown, Filter, RefreshLeft, Search, Sort } from '@element-plus/icons-vue'
 import SegmentedControl from './SegmentedControl.vue'
 import {
+  CONTENT_TYPE_OPTIONS,
   EMOTION_OPTIONS,
-  RISK_OPTIONS,
+  INFORMATION_TYPE_OPTIONS,
   SITE_OPTIONS,
   SORT_OPTIONS,
   TIME_RANGE_OPTIONS
@@ -182,7 +215,7 @@ const props = defineProps({
   siteCountReady: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['search', 'reset', 'change'])
+const emit = defineEmits(['search', 'reset'])
 const expanded = ref(false)
 const isCustom = computed(() => props.filters.timeRange === 'CUSTOM')
 const allSitesSelected = computed(() => !props.filters.sources?.length)
@@ -196,12 +229,15 @@ function handleTimeChange(value) {
   if (value !== 'CUSTOM') {
     props.filters.customRange = []
   }
-  emit('change')
 }
 
 function handleCustomRange(value) {
   props.filters.customRange = value || []
-  emit('change')
+}
+
+function toggleSingle(key, value) {
+  const current = props.filters[key] || []
+  props.filters[key] = current.length === 1 && current[0] === value ? [] : [value]
 }
 </script>
 
@@ -340,8 +376,36 @@ function handleCustomRange(value) {
   width: 190px;
 }
 
-.advanced-select.narrow {
-  width: 150px;
+.pill-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.filter-pill {
+  height: 26px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #4a5568;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.filter-pill:hover {
+  color: var(--brand);
+  background: #f2f6fd;
+}
+
+.filter-pill.active {
+  color: #2f6fed;
+  font-weight: 600;
+  background: #e8f0ff;
 }
 
 .advanced-actions {

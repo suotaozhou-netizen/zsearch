@@ -9,29 +9,59 @@ import java.util.Locale;
 public enum EsSearchScope {
 
     FULL_TEXT(
-            List.of("title^2.0", "text^1.5", "ocr^1.0", "asr^1.0",
-                    "title.ngram^0.5", "text.ngram^0.3"),
-            "text"
+            List.of("all_content"),
+            List.of("all_content.single"),
+            "all_content",
+            "all_content.single"
     ),
     TITLE(
-            List.of("title^2.0", "title.ngram^1.0"),
-            "title"
+            List.of("title.ngram^2.0"),
+            List.of("title.single"),
+            "title.ngram",
+            "title.single"
+    ),
+    TEXT(
+            List.of("text.ngram^2.0"),
+            List.of("text.single"),
+            "text.ngram",
+            "text.single"
+    ),
+    OCR(
+            List.of("ocr.ngram^2.0"),
+            List.of("ocr.single"),
+            "ocr.ngram",
+            "ocr.single"
+    ),
+    ASR(
+            List.of("asr.ngram^2.0"),
+            List.of("asr.single"),
+            "asr.ngram",
+            "asr.single"
     ),
     NAME(
             List.of("name"),
-            null
+            List.of("name.single"),
+            "name",
+            "name.single"
     ),
     SOURCE(
-            List.of("source"),
+            List.of(),
+            List.of(),
+            null,
             null
     );
 
-    private final List<String> queryFields;
+    private final List<String> recallFields;
+    private final List<String> singleFields;
     private final String nearField;
+    private final String nearSingleField;
 
-    EsSearchScope(List<String> queryFields, String nearField) {
-        this.queryFields = queryFields;
+    EsSearchScope(List<String> recallFields, List<String> singleFields,
+                  String nearField, String nearSingleField) {
+        this.recallFields = recallFields;
+        this.singleFields = singleFields;
         this.nearField = nearField;
+        this.nearSingleField = nearSingleField;
     }
 
     public static EsSearchScope from(String value) {

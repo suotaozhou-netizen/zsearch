@@ -28,14 +28,13 @@ public final class ContentFingerprint {
         content.put("url", text(article.getUrl()));
         content.put("title", text(article.getTitle()));
         content.put("text", text(article.getText()));
-        content.put("summary", text(article.getSummary()));
         content.put("name", text(article.getName()));
+        content.put("address", list(article.getAddress()));
         content.put("source", text(article.getSource()));
         content.put("homeUrl", text(article.getHomeUrl()));
         content.put("avatar", text(article.getAvatar()));
         content.put("createdAt", text(article.getCreatedAt()));
         content.put("emotion", text(article.getEmotion()));
-        content.put("riskLevel", text(article.getRiskLevel()));
         content.put("ocr", text(article.getOcr()));
         content.put("asr", text(article.getAsr()));
         content.put("repostCount", count(article.getRepostCount()));

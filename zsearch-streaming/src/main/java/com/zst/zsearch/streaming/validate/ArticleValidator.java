@@ -1,11 +1,14 @@
 package com.zst.zsearch.streaming.validate;
 
 import com.zst.zsearch.common.contract.SchemaVersion;
+import com.zst.zsearch.common.enums.ContentType;
+import com.zst.zsearch.common.enums.InformationType;
 import com.zst.zsearch.common.enums.SiteId;
 import com.zst.zsearch.common.id.ArticleIdGenerator;
 import com.zst.zsearch.common.model.IngestEnvelope;
 import com.zst.zsearch.common.model.RawArticle;
 
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -21,6 +24,9 @@ public final class ArticleValidator {
     public static final String URL_EMPTY = "URL_EMPTY";
     public static final String CONTENT_EMPTY = "CONTENT_EMPTY";
     public static final String SITE_INVALID = "SITE_INVALID";
+    public static final String CONTENT_TYPE_INVALID = "CONTENT_TYPE_INVALID";
+    public static final String INFORMATION_TYPE_INVALID = "INFORMATION_TYPE_INVALID";
+    public static final String ADDRESS_INVALID = "ADDRESS_INVALID";
 
     private static final Pattern ARTICLE_ID_PATTERN = Pattern.compile("^[0-9a-f]{32}$");
 
@@ -61,6 +67,18 @@ public final class ArticleValidator {
         if (siteError != null) {
             return siteError;
         }
+        if (article.getContentType() != null
+                && ContentType.fromCodeOrNull(article.getContentType()) == null) {
+            return new Error(CONTENT_TYPE_INVALID, "不支持的 content_type: " + article.getContentType());
+        }
+        if (article.getInformationType() != null
+                && InformationType.fromCodeOrNull(article.getInformationType()) == null) {
+            return new Error(INFORMATION_TYPE_INVALID, "不支持的 information_type: " + article.getInformationType());
+        }
+        Error addressError = validateAddress(article.getAddress());
+        if (addressError != null) {
+            return addressError;
+        }
 
         String expectedId;
         try {
@@ -85,6 +103,18 @@ public final class ArticleValidator {
         } catch (IllegalArgumentException e) {
             return new Error(SITE_INVALID, "不支持的站点id: " + siteId);
         }
+    }
+
+    private static Error validateAddress(List<String> address) {
+        if (address == null) {
+            return null;
+        }
+        for (String value : address) {
+            if (value != null && value.length() > 128) {
+                return new Error(ADDRESS_INVALID, "address 元素长度不能超过 128: " + value);
+            }
+        }
+        return null;
     }
 
     private static boolean hasText(String value) {

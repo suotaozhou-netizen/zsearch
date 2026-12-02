@@ -7,7 +7,10 @@ import co.elastic.clients.elasticsearch._types.ErrorCause;
 import co.elastic.clients.elasticsearch.core.BulkRequest;
 import co.elastic.clients.elasticsearch.core.BulkResponse;
 import co.elastic.clients.elasticsearch.core.bulk.BulkResponseItem;
+import com.zst.zsearch.common.enums.ContentType;
+import com.zst.zsearch.common.enums.InformationType;
 import com.zst.zsearch.common.enums.SiteId;
+import com.zst.zsearch.common.text.TextNormalizer;
 import com.zst.zsearch.es.config.EsProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.DateUtil;
@@ -211,8 +214,8 @@ public class ArticleExcelImporter {
             }
         }
 
-        String title = values.get(ExcelImportColumn.TITLE);
-        String text = values.get(ExcelImportColumn.TEXT);
+        String title = TextNormalizer.toSimplified(values.get(ExcelImportColumn.TITLE));
+        String text = TextNormalizer.toSimplified(values.get(ExcelImportColumn.TEXT));
         if (!StringUtils.hasText(title) && !StringUtils.hasText(text)) {
             throw new IllegalArgumentException("标题和正文均为空");
         }
@@ -241,8 +244,7 @@ public class ArticleExcelImporter {
         document.put("id", DigestUtil.md5Hex(idSource));
         document.put("title", title);
         putIfText(document, "text", text);
-        putIfText(document, "summary", values.get(ExcelImportColumn.SUMMARY));
-        putIfText(document, "name", values.get(ExcelImportColumn.NAME));
+        putIfText(document, "name", TextNormalizer.toSimplified(values.get(ExcelImportColumn.NAME)));
         document.put("source", SOURCE_BY_SITE.get(site));
         putIfText(document, "url", url);
         putIfText(document, "homeUrl", values.get(ExcelImportColumn.HOME_URL));
@@ -257,6 +259,14 @@ public class ArticleExcelImporter {
         if (videoList != null) {
             document.put("videoList", videoList);
         }
+        document.put("content_type", resolveContentType(
+                values.get(ExcelImportColumn.CONTENT_TYPE), imageList, videoList));
+        document.put("information_type", resolveInformationType(
+                values.get(ExcelImportColumn.INFORMATION_TYPE)));
+        List<String> address = splitLinks(values.get(ExcelImportColumn.ADDRESS));
+        if (address != null) {
+            document.put("address", address.stream().map(TextNormalizer::toSimplified).toList());
+        }
 
         if (createdIso != null) {
             document.put("created_at", createdIso);
@@ -264,10 +274,9 @@ public class ArticleExcelImporter {
         if (crawlerIso != null) {
             document.put("crawler_time", crawlerIso);
         }
-        putIfText(document, "emotion", values.get(ExcelImportColumn.EMOTION));
-        putIfText(document, "risk_level", values.get(ExcelImportColumn.RISK_LEVEL));
-        putIfText(document, "ocr", values.get(ExcelImportColumn.OCR));
-        putIfText(document, "asr", values.get(ExcelImportColumn.ASR));
+        putIfText(document, "emotion", TextNormalizer.toSimplified(values.get(ExcelImportColumn.EMOTION)));
+        putIfText(document, "ocr", TextNormalizer.toSimplified(values.get(ExcelImportColumn.OCR)));
+        putIfText(document, "asr", TextNormalizer.toSimplified(values.get(ExcelImportColumn.ASR)));
 
         if (repost != null) {
             document.put("repost_count", repost);
@@ -294,9 +303,53 @@ public class ArticleExcelImporter {
             document.put("content_hash", DigestUtil.sha256Hex(text));
         }
         document.put("raw_version", resolveRawVersion(createdIso, crawlerIso));
-        document.put("pipeline_version", 1);
+        document.put("pipeline_version", 2);
         document.put("indexed_at", ZonedDateTime.now(ZONE).format(ES_DATE_TIME));
         return document;
+    }
+
+    private Integer resolveContentType(String raw, List<String> imageList, List<String> videoList) {
+        if (StringUtils.hasText(raw)) {
+            String value = raw.trim();
+            Integer code = value.matches("\\d{1,2}") ? Integer.parseInt(value) : null;
+            ContentType type = code == null ? null : ContentType.fromCodeOrNull(code);
+            if (type == null) {
+                type = Arrays.stream(ContentType.values())
+                        .filter(item -> item.getLabel().equals(value))
+                        .findFirst()
+                        .orElse(null);
+            }
+            if (type == null) {
+                throw new IllegalArgumentException("无法识别的内容类型: " + raw);
+            }
+            return type.getCode();
+        }
+        if (videoList != null && !videoList.isEmpty()) {
+            return ContentType.VIDEO.getCode();
+        }
+        if (imageList != null && !imageList.isEmpty()) {
+            return ContentType.IMAGE_TEXT.getCode();
+        }
+        return ContentType.TEXT.getCode();
+    }
+
+    private Integer resolveInformationType(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return InformationType.ORIGINAL.getCode();
+        }
+        String value = raw.trim();
+        Integer code = value.matches("\\d{1,2}") ? Integer.parseInt(value) : null;
+        InformationType type = code == null ? null : InformationType.fromCodeOrNull(code);
+        if (type == null) {
+            type = Arrays.stream(InformationType.values())
+                    .filter(item -> item.getLabel().equals(value))
+                    .findFirst()
+                    .orElse(null);
+        }
+        if (type == null) {
+            throw new IllegalArgumentException("无法识别的信息类型: " + raw);
+        }
+        return type.getCode();
     }
 
     private SiteId resolveSite(String raw) {

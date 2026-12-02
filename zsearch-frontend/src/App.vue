@@ -30,20 +30,6 @@
           <span v-else-if="activeKey === item.key" class="nav-indicator"></span>
         </button>
 
-        <div class="nav-section nav-section-spaced">内容管理</div>
-        <button
-          v-for="item in secondaryNav"
-          :key="item.key"
-          class="nav-item"
-          :class="{ disabled: item.disabled }"
-          type="button"
-          @click="navigate(item)"
-        >
-          <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
-          <span class="nav-label">{{ item.label }}</span>
-          <span class="nav-soon">即将上线</span>
-        </button>
-
         <div class="nav-section nav-section-spaced">系统管理</div>
         <button
           v-for="item in systemNav"
@@ -109,20 +95,19 @@ import { ElMessage } from 'element-plus'
 import {
   Aim,
   ArrowRight,
-  Bell,
   Download,
   Notification,
   Odometer,
   Search,
   Setting,
-  Star,
   SwitchButton,
-  TrendCharts
+  Tickets
 } from '@element-plus/icons-vue'
 import SearchView from './views/SearchView.vue'
 import MonitorUnitsView from './views/MonitorUnitsView.vue'
 import TargetedMonitorView from './views/TargetedMonitorView.vue'
 import ExportView from './views/ExportView.vue'
+import AIReportView from './views/AIReportView.vue'
 import LoginView from './views/LoginView.vue'
 import { clearToken, fetchCurrentUser, getToken, logout, refreshToken, setToken } from './api'
 import { formatTodayLabel } from './utils/format'
@@ -133,17 +118,12 @@ const primaryNav = [
   { key: 'targeted', label: '定向监测', desc: '平台与账号定向监测', icon: Aim, view: TargetedMonitorView }
 ]
 
-const secondaryNav = [
-  { key: 'topic', label: '专题跟踪', desc: '专题聚合与追踪', icon: TrendCharts, disabled: true },
-  { key: 'alert', label: '预警管理', desc: '风险预警与处置', icon: Bell, disabled: true },
-  { key: 'favorite', label: '我的收藏', desc: '收藏内容管理', icon: Star, disabled: true }
-]
-
 const systemNav = [
-  { key: 'export', label: '导出管理', desc: '实时与离线文章导出', icon: Download, view: ExportView }
+  { key: 'export', label: '导出管理', desc: '实时与离线文章导出', icon: Download, view: ExportView },
+  { key: 'aiReport', label: 'AI报告下载', desc: 'AI简报与快报生成记录', icon: Tickets, view: AIReportView }
 ]
 
-const allNav = [...primaryNav, ...secondaryNav, ...systemNav]
+const allNav = [...primaryNav, ...systemNav]
 const viewMap = Object.fromEntries(
   [...primaryNav, ...systemNav].map((item) => [item.key, item.view])
 )

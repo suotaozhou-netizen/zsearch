@@ -14,6 +14,8 @@ public interface ArticleFilterCondition {
 
     String getSearchScope();
 
+    String getMatchMode();
+
     String getStartTime();
 
     String getEndTime();
@@ -24,7 +26,11 @@ public interface ArticleFilterCondition {
 
     List<String> getEmotions();
 
-    List<String> getRiskLevels();
+    List<Integer> getContentTypes();
+
+    List<Integer> getInformationTypes();
+
+    List<String> getAddresses();
 
     List<FieldTermFilter> getFilters();
 }

@@ -7,6 +7,7 @@ public enum Emotion {
 
     POSITIVE("正面"),
     NEUTRAL("中性"),
+    SENSITIVE("敏感"),
     NEGATIVE("负面");
 
     private final String label;

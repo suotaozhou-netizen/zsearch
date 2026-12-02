@@ -110,12 +110,15 @@ public class ArticleStatsQueryService {
         target.setExcludeKeywords(source.getExcludeKeywords());
         target.setNearSlop(source.getNearSlop());
         target.setSearchScope(source.getSearchScope());
+        target.setMatchMode(source.getMatchMode());
         target.setStartTime(source.getStartTime());
         target.setEndTime(source.getEndTime());
         target.setSources(source.getSources());
         target.setSiteIds(source.getSiteIds());
         target.setEmotions(source.getEmotions());
-        target.setRiskLevels(source.getRiskLevels());
+        target.setContentTypes(source.getContentTypes());
+        target.setInformationTypes(source.getInformationTypes());
+        target.setAddresses(source.getAddresses());
         target.setFilters(source.getFilters());
         target.setSecondary(source.getSecondary());
         return target;
@@ -127,7 +130,8 @@ public class ArticleStatsQueryService {
         result.setTook(response.getTook());
         result.setSources(toTermCountVos(response.getSources()));
         result.setEmotions(toTermCountVos(response.getEmotions()));
-        result.setRiskLevels(toTermCountVos(response.getRiskLevels()));
+        result.setContentTypes(toTermCountVos(response.getContentTypes()));
+        result.setInformationTypes(toTermCountVos(response.getInformationTypes()));
         return result;
     }
 

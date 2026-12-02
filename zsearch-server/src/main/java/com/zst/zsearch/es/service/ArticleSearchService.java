@@ -80,13 +80,11 @@ public class ArticleSearchService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page 必须大于等于 1");
         }
         if (size < 1 || size > MAX_PAGE_SIZE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "size 必须在 1 到 " + MAX_PAGE_SIZE + " 之间");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "size 必须在 1 到 " + MAX_PAGE_SIZE + " 之间");
         }
         long from = (long) (page - 1) * size;
         if (from + size > MAX_RESULT_WINDOW) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "分页过深，from + size 不能超过 " + MAX_RESULT_WINDOW + "，请缩小时间范围");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分页过深，from + size 不能超过 " + MAX_RESULT_WINDOW + "，请缩小时间范围");
         }
 
         SortSpec sort = resolveSort(request.getSortBy(), request.getSortOrder());
@@ -104,18 +102,13 @@ public class ArticleSearchService {
                 .sort(buildSorts(sortBy, sortOrder));
 
         SearchRequest searchRequest = search.build();
-        log.info("ES 检索参数: index={}, page={}, size={}, sort={}:{}, request={}",
-                properties.getIndexName(), page, size, sortBy, sortOrder,
-                EsQueryLogSupport.json(request));
-        log.debug("ES 检索 DSL: {}", searchRequest);
 
+        log.info("ES 检索 DSL: {}", searchRequest);
         long startedAt = System.currentTimeMillis();
         try {
             SearchResponse<Article> response = searchWithRetry(searchRequest);
             long total = response.hits().total() == null ? 0 : response.hits().total().value();
-            log.info("ES 检索完成: index={}, total={}, returned={}, took={}ms, cost={}ms",
-                    properties.getIndexName(), total, response.hits().hits().size(),
-                    response.took(), System.currentTimeMillis() - startedAt);
+            log.info("ES 检索完成: index={}, total={}, returned={}, took={}ms, cost={}ms", properties.getIndexName(), total, response.hits().hits().size(), response.took(), System.currentTimeMillis() - startedAt);
             return toResponse(response, page, size);
         } catch (ElasticsearchException e) {
             log.error("ES 检索失败: index={}, cost={}ms, message={}",

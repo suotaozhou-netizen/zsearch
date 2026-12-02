@@ -1,6 +1,7 @@
 import {
+  CONTENT_TYPE_BY_VALUE,
   EMOTION_BY_VALUE,
-  RISK_BY_VALUE,
+  INFORMATION_TYPE_BY_VALUE,
   SITE_BY_CODE,
   SITE_OPTIONS
 } from '../constants'
@@ -105,10 +106,15 @@ export function emotionMeta(value) {
   return EMOTION_BY_VALUE[value] || { value, label: value || '-', type: 'info', color: '#8a97ab' }
 }
 
-export function riskMeta(value) {
-  return RISK_BY_VALUE[value] || { value, label: value || '-', type: 'info', color: '#8a97ab' }
+export function contentTypeMeta(value) {
+  return CONTENT_TYPE_BY_VALUE[String(value)]
+    || { value, label: value ? String(value) : '-', type: 'info', color: '#8a97ab' }
 }
 
+export function informationTypeMeta(value) {
+  return INFORMATION_TYPE_BY_VALUE[String(value)]
+    || { value, label: value ? String(value) : '-', type: 'info', color: '#8a97ab' }
+}
 export function parseKeywordTerms(expression) {
   if (!expression) return []
   const normalized = String(expression).replace(/\\(.)/g, '$1')
